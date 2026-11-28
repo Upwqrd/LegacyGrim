@@ -19,21 +19,28 @@ public final class FastWebAllowance {
                 && new SimpleCollisionBox(x, y, z).isIntersected(body));
     }
 
+    public static double horizontalLimit(GrimPlayer p) {
+        if (p.lastStuckSpeedMultiplier != StuckSpeed.NONE || !cobweb(p.stuckSpeedMultiplier)) return HORIZONTAL_LIMIT;
+        double incoming = Math.hypot(p.startTickClientVel.getX(), p.startTickClientVel.getZ());
+        return Double.isFinite(incoming) ? Math.max(HORIZONTAL_LIMIT, 2 * incoming) : HORIZONTAL_LIMIT;
+    }
+
     public static void addCandidates(GrimPlayer p, List<VectorData> candidates, boolean normal) {
         if (!normal || !eligible(p) || !Double.isFinite(p.actualMovement.lengthSquared())) return;
         boolean touching = touchingWeb(p, p.boundingBox), retained = cobweb(p.stuckSpeedMultiplier);
         if (!touching && !retained) return;
         for (var source : List.copyOf(candidates)) {
             var stuck = source.stuckSpeedMultiplier;
-            if (source.vectorType == VectorData.VectorType.EntitySpeed || source.isZeroPointZeroThree()
-                    || source.isTrident() || source.isSwimHop() || !Double.isFinite(source.vector.lengthSquared())) continue;
-            if (source.vectorType == VectorData.VectorType.Strafe) candidates.remove(source);
             if (retained && stuck == StuckSpeed.NONE) {
                 var slowed = source.returnNewModified(source.vector.clone().multiply(StuckSpeed.COBWEB), source.vectorType);
                 slowed.stuckSpeedMultiplier = StuckSpeed.COBWEB;
                 candidates.remove(source);
                 if (source.vectorType != VectorData.VectorType.Strafe) candidates.add(slowed);
+                continue;
             }
+            if (source.vectorType == VectorData.VectorType.EntitySpeed || source.isZeroPointZeroThree()
+                    || source.isTrident() || source.isSwimHop() || !Double.isFinite(source.vector.lengthSquared())) continue;
+            if (source.vectorType == VectorData.VectorType.Strafe) candidates.remove(source);
             if (!cobweb(stuck) && (stuck != StuckSpeed.NONE || retained)) continue;
             var raw = source.vector.clone().multiply(1 / stuck.getX(), 1 / stuck.getY(), 1 / stuck.getZ());
             if (cobweb(stuck)) {
@@ -53,7 +60,7 @@ public final class FastWebAllowance {
 
     public static void enforce(GrimPlayer p) {
         if (eligible(p) && !p.disableGrim && !p.noSetbackPermission && touchingWeb(p, p.boundingBox)
-                && (Math.hypot(p.actualMovement.getX(), p.actualMovement.getZ()) > HORIZONTAL_LIMIT + 1e-6
+                && (Math.hypot(p.actualMovement.getX(), p.actualMovement.getZ()) > horizontalLimit(p) + 1e-6
                 || p.predictedVelocity.vector.distanceSquared(p.actualMovement) > 1e-6))
             p.getSetbackTeleportUtil().executeViolationSetback();
     }
