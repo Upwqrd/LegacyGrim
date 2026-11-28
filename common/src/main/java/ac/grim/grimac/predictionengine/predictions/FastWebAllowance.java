@@ -12,6 +12,8 @@ import com.github.retrooper.packetevents.protocol.world.states.type.StateTypes;
 import java.util.List;
 
 public final class FastWebAllowance {
+    public static final double HORIZONTAL_LIMIT = 24.0 / 72.0;
+
     private static boolean touchingWeb(GrimPlayer p, SimpleCollisionBox body) {
         return Collisions.hasMaterial(p, body, (block, x, y, z) -> block.getType() == StateTypes.COBWEB
                 && new SimpleCollisionBox(x, y, z).isIntersected(body));
@@ -51,7 +53,8 @@ public final class FastWebAllowance {
 
     public static void enforce(GrimPlayer p) {
         if (eligible(p) && !p.disableGrim && !p.noSetbackPermission && touchingWeb(p, p.boundingBox)
-                && p.predictedVelocity.vector.distanceSquared(p.actualMovement) > 1e-6)
+                && (Math.hypot(p.actualMovement.getX(), p.actualMovement.getZ()) > HORIZONTAL_LIMIT + 1e-6
+                || p.predictedVelocity.vector.distanceSquared(p.actualMovement) > 1e-6))
             p.getSetbackTeleportUtil().executeViolationSetback();
     }
 
