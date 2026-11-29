@@ -1,50 +1,50 @@
-# LegacyGrim — возможности форка
+# LegacyGrim — fork features
 
-Форк GrimAC для **Folia 26.3** с поддержкой дополнительных модулей движения, добычи, строительства и кристального PvP. Возможности ниже относятся к текущим локальным исходникам.
+A GrimAC fork for **Folia 26.3** with support for additional movement, mining, building, and crystal PvP modules. The features below describe the current source code.
 
-[Подробные правила и сборка](README-FORK.md)
+[Detailed rules and build instructions](README-FORK.md)
 
-## Возможности
+## Features
 
-### Движение и полёт
+### Movement and flight
 
-| Возможность | Что разрешено и какие есть ограничения |
+| Feature | Allowed behavior and limits |
 |---|---|
-| **EntitySpeed** | Ускоренное движение на управляемом транспорте до **60 км/ч** по горизонтали. |
-| **Strafe** | Разрешен Strafe. |
-| **Step / ReverseStep** | Подъём и спуск на **1 блок** по умолчанию, настройка `step-height` — от 0 до 2 блоков. ReverseStep в паутине отключён. |
-| **ElytraFly Control** | По умолчанию **100 км/ч по горизонтали**, **10 км/ч вверх/вниз**, подъём до **10 блоков от начала текущего полёта**. Лимиты скорости настраиваются в `elytra-control` |
-| **Scaffold Tower Plain** | Разрешён вертикальный подъём с установкой блоков под собой. |
-| **FastWeb** |
-| **NoSlow** | Движение и спринт без замедления от использования предметов. |
-| **Velocity** | Разрешена отмена отдачи от ударов и взрывов. |
+| **EntitySpeed** | Faster movement on controlled mounts and vehicles, up to **60 km/h** horizontally. |
+| **Strafe** | Strafe is allowed. |
+| **Step / ReverseStep** | Step up or down **1 block** by default; `step-height` can be set from 0 to 2 blocks. ReverseStep is disabled in cobwebs. |
+| **ElytraFly Control** | Defaults to **100 km/h horizontally**, **10 km/h vertically**, and a maximum rise of **10 blocks above the start of the current flight**. Speed limits are configurable in `elytra-control`. |
+| **Scaffold Tower Plain** | Vertical ascent by placing blocks underneath the player is allowed. |
+| **FastWeb** | |
+| **NoSlow** | Movement and sprinting without item-use slowdown. |
+| **Velocity** | Cancelling hit and explosion knockback is allowed. |
 
-Скорости указаны при **20 TPS**. Обычное ускорение лодки на льду, ракеты и пикирование на элитрах сохраняются.
+Speeds are listed at **20 TPS**. Normal boat acceleration on ice, firework boosts, and elytra dives are preserved.
 
-### Добыча, строительство и PvP
+### Mining, building, and PvP
 
-| Возможность | Правило |
+| Feature | Rule |
 |---|---|
-| **InstantRebreak / Silent-добыча** | Разрешены Silent-добыча и повторное мгновенное разрушение блоков мягче обсидиана, включая эндерсундук. Обсидиан и более твёрдые блоки нужно добывать заново. |
-| **Packet Criticals** | Разрешены пакетные криты на месте. |
-| **KillAura без ротейтов** | Удары по игрокам и мобам разрешены без поворота к цели; проверка дальности сохраняется. |
-| **Лимит установки блоков** | По умолчанию **2 установки за серверный тик** на игрока, общий лимит для обеих рук. Настраивается в `BlockPlaceLimit`. |
-| **Темп установки кристаллов** | По умолчанию **10 установок/с** когда держишь кристалл в руке, с SilentSwap — **8/с**. Настраивается в `CrystalPlaceLimit` и `CrystalSwapPlaceLimit`. (FasterCrystals поддерживается) |
-| **Silent swap кристаллов** | По умолчанию установка основной рукой разрешена со следующего тика после смены активного слота. Для установки в тот же тик — `AllowCrystalSilentSwap: true`. |
-| **Дальность удара по кристаллам** | До **4,5 блока**. Дальность ударов по игрокам и другим сущностям не меняется. |
-| **Установка кристаллов без проверки поворота** | Проверка RotationPlace для кристаллов отключена. |
+| **InstantRebreak / Silent mining** | Silent mining and instant rebreaking are allowed for blocks softer than obsidian, including ender chests. Obsidian and harder blocks require a fresh mining cycle. |
+| **Packet Criticals** | Stationary packet criticals are allowed. |
+| **KillAura without rotations** | Attacking players and mobs without turning toward the target is allowed; reach checks still apply. |
+| **Block placement limit** | Defaults to **2 placements per server tick** per player, shared by both hands. Configurable in `BlockPlaceLimit`. |
+| **Crystal placement rate** | Defaults to **10 placements/s** while holding a crystal, or **8/s** with SilentSwap. Configurable in `CrystalPlaceLimit` and `CrystalSwapPlaceLimit`. FasterCrystals is supported. |
+| **Crystal silent swap** | By default, main-hand placement is allowed starting on the tick after a held-slot change. To allow same-tick placement, set `AllowCrystalSilentSwap: true`. |
+| **Crystal attack reach** | Up to **4.5 blocks**. Attack reach for players and other entities is unchanged. |
+| **Crystal placement without rotation checks** | RotationPlace checks are disabled for crystals. |
 
-### Защита и совместимость
+### Protection and compatibility
 
-- **FakeFly:** Полет на элитрах с одетым нагрудником запатчен.
-- **Защита от phase перлами:** блокируются броски вплотную в блоки. Настройка `PearlPhasePrevention`.
-- **Выталкивание из блоков:** подъем до свободного места максимум на 3 блока. Настройка — `PushOutOfBlocks`. (сыпучие блоки не включены)
-- **Действия внутри полных блоков:** запрещены использование предметов, установка блоков и кристаллов, взаимодействие с сущностями и еда. Движение, атаки и добыча доступны. (сыпучие блоки не включены)
-- **Multitask:** доступны отдельные варианты установки, описанные [ниже](#multitask).
+- **FakeFly:** Elytra flight while wearing a chestplate is blocked.
+- **Pearl phase protection:** throws directly into adjacent blocks are blocked. Configurable in `PearlPhasePrevention`.
+- **Push out of blocks:** moves the player upward to free space, up to 3 blocks. Configurable in `PushOutOfBlocks`. Falling blocks are excluded.
+- **Actions inside full blocks:** item use, block and crystal placement, entity interaction, and eating are blocked. Movement, attacks, and mining remain available. Falling blocks are excluded.
+- **Multitask:** separate installation options are described [below](#multitask).
 
-## Настройки форка
+## Fork settings
 
-Значения по умолчанию в `plugins/GrimAC/config.yml`:
+Default values in `plugins/GrimAC/config.yml`:
 
 ```yaml
 BlockPlaceLimit: 2
@@ -61,24 +61,24 @@ elytra-control:
     max-rise-blocks: 10.0
 ```
 
-После изменения используйте `/grim reload`. У лимитов блоков и темпа кристаллов `0` отключает соответствующий лимитер. `step-height: 0` оставляет ванильный шаг. Для Control `enabled: false` отключает дополнительный допуск; `vertical-speed-kmh: 0` оставляет только горизонтальный Control; `max-rise-blocks: -1` снимает предел подъёма, а `0` запрещает дополнительный подъём выше старта.
+Run `/grim reload` after making changes. Setting a block placement or crystal rate limit to `0` disables that limiter. `step-height: 0` keeps vanilla stepping. For Control, `enabled: false` disables the additional allowance; `vertical-speed-kmh: 0` allows horizontal Control only; `max-rise-blocks: -1` removes the rise limit, while `0` prevents additional ascent above the starting height.
 
-Предел подъёма Control действует на один полёт. Новый полёт или телепорт сбрасывает отсчёт высоты.
+The Control rise limit applies to each flight. Starting a new flight or teleporting resets the height reference.
 
-У Strafe, EntitySpeed, FastWeb, Scaffold Tower Plain, Packet Criticals, NoSlow и Velocity отдельных переключателей нет.
+Strafe, EntitySpeed, FastWeb, Scaffold Tower Plain, Packet Criticals, NoSlow, and Velocity do not have individual toggles.
 
-Подробные правила и команды сборки — в [README-FORK.md](README-FORK.md).
+See [README-FORK.md](README-FORK.md) for detailed rules and build commands.
 
 
 ## Multitask
 
-В основных ветках LegacyGrim встроенной реализации Multitask нет. Доступны три варианта:
+The main LegacyGrim branches do not include a built-in Multitask implementation. Three options are available:
 
-- **Рефлексия в плагине:** ветки [folia-1.21.11-multitask](https://github.com/Upwqrd/LegacyGrim/tree/folia-1.21.11-multitask) и [folia-26.3-multitask](https://github.com/Upwqrd/LegacyGrim/tree/folia-26.3-multitask). Включите `FoodMultitask: true` в конфиге плагина и перезапустите сервер.
-- **Форк ядра:** [Paper-multitask](https://github.com/Upwqrd/Paper-multitask), [Folia-multitask](https://github.com/Upwqrd/Folia-multitask) или [Canvas-multitask](https://github.com/Upwqrd/Canvas-multitask). Выберите ветку `<версия>-multitask` под свой сервер.
-- **Java-агент:** [MultitaskAgent](https://github.com/Upwqrd/MultitaskAgent). Добавьте `-javaagent:multitask-agent.jar` перед `-jar` в команду запуска и перезапустите сервер.
+- **Plugin reflection:** use the [folia-1.21.11-multitask](https://github.com/Upwqrd/LegacyGrim/tree/folia-1.21.11-multitask) or [folia-26.3-multitask](https://github.com/Upwqrd/LegacyGrim/tree/folia-26.3-multitask) branch. Set `FoodMultitask: true` in the plugin configuration and restart the server.
+- **Server fork:** use [Paper-multitask](https://github.com/Upwqrd/Paper-multitask), [Folia-multitask](https://github.com/Upwqrd/Folia-multitask), or [Canvas-multitask](https://github.com/Upwqrd/Canvas-multitask). Choose the `<version>-multitask` branch matching your server.
+- **Java agent:** use [MultitaskAgent](https://github.com/Upwqrd/MultitaskAgent). Add `-javaagent:multitask-agent.jar` before `-jar` in the startup command and restart the server.
 
-Проверенная конфигурация LegacyGrim для форка ядра или Java-агента:
+Verified LegacyGrim configuration for a server fork or Java agent:
 
 ```yaml
 reset-item-usage-on-item-update: false
@@ -87,7 +87,7 @@ reset-item-usage-on-slot-change: false
 reset-item-usage-on-item-use: false
 ```
 
-Иначе LegacyGrim может сам прерывать использование предмета, даже когда ядро или агент сохраняют его.
+Otherwise, LegacyGrim may interrupt item use even when the server fork or agent preserves it.
 
 <div align="center">
  <h1>GrimAC</h1>
@@ -110,7 +110,7 @@ reset-item-usage-on-item-use: false
 </div>
 
 GrimAC is an open source Minecraft anticheat designed to support the latest versions of Minecraft.
-It currently supports Minecraft versions 1.8â€“26.3. Geyser players are fully exempt from the anticheat to prevent false positives.
+It currently supports Minecraft versions 1.8–26.3. Geyser players are fully exempt from the anticheat to prevent false positives.
 This project is considered feature-complete for the 2.0 (open-source) branch. If you would like a bug fix or enhancement and cannot sponsor the work, pull requests are welcome.
 A premium version is planned, which will offer additional subscription-based paid checks, such as heuristics.
 
