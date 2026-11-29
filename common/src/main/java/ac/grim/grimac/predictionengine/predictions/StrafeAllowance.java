@@ -40,8 +40,7 @@ public final class StrafeAllowance {
         var slowness = player.compensatedEntities.getPotionLevelForPlayer(PotionTypes.SLOWNESS);
         if (speed.isPresent()) base *= 1 + 0.2 * (speed.getAsInt() + 1);
         if (slowness.isPresent()) base *= Math.max(0, 1 - 0.15 * (slowness.getAsInt() + 1));
-        double entryLimit = FastWebAllowance.horizontalLimit(player);
-        webLimit = entryLimit > FastWebAllowance.HORIZONTAL_LIMIT ? entryLimit : Math.min(2 * base, entryLimit);
+        webLimit = FastWebAllowance.horizontalLimit(player);
         onIce = player.lastOnGround && BlockProperties.getFriction(player, player.mainSupportingBlockData,
                 new Vector3d(player.lastX, player.lastY, player.lastZ)) >= 0.98F;
         burstCeiling = airSpeed(base, groundSpeed(base, true), true);
