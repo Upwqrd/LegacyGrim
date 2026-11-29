@@ -91,7 +91,7 @@ public final class Collisions {
         double rise = player.actualMovement.getY() - landingY;
         if (rise > vanillaHeight && height > vanillaHeight && rise <= height + COLLISION_EPSILON
                 && (vanilla.getY() <= 0 && desiredY < vanilla.getY()
-                || player.lastOnGround && (landed || !isEmpty(player, player.boundingBox.copy().offset(0, -0.03, 0))))) {
+                || player.lastOnGround)) {
             Vector3dm step = collide(player, desiredX, desiredY, desiredZ, clientVelY, data, height);
             return step.distanceSquared(player.actualMovement) < vanilla.distanceSquared(player.actualMovement) ? step : vanilla;
         }

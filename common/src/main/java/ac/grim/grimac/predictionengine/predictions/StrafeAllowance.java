@@ -62,7 +62,7 @@ public final class StrafeAllowance {
         profileLimit = limit;
         grounded = creditEnabled && player.onGround && !Collisions.isEmpty(player, player.boundingBox.copy().offset(
                 player.actualMovement.getX(), player.actualMovement.getY() - 0.03, player.actualMovement.getZ()));
-        if (grounded) limit = Math.max(limit, Math.min(burstCeiling, limit + speedCredit));
+        if (creditEnabled) limit = Math.max(limit, Math.min(hopping ? carryCeiling : burstCeiling, limit + speedCredit));
         int count = candidates.size();
         for (int i = 0; i < count; i++) {
             VectorData vanilla = candidates.get(i);
