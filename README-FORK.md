@@ -1,29 +1,29 @@
 # LegacyGrim
 
-Целевая платформа: **Canvas/Folia 26.3, Java 25**. Ветка форка — [folia-26.3-audited](https://github.com/Upwqrd/LegacyGrim/tree/folia-26.3-audited).
-[Все изменения относительно исходного Grim](https://github.com/GrimAnticheat/Grim/compare/8baa16f2b55d188eea81436aaa484d19b61085cd...Upwqrd:LegacyGrim:folia-26.3-audited).
+Target platform: **Canvas/Folia 26.3, Java 25**. Fork branch: [folia-26.3-audited](https://github.com/Upwqrd/LegacyGrim/tree/folia-26.3-audited).
+[All changes relative to upstream Grim](https://github.com/GrimAnticheat/Grim/compare/8baa16f2b55d188eea81436aaa484d19b61085cd...Upwqrd:LegacyGrim:folia-26.3-audited).
 
-| Патч | Фактическое правило |
+| Patch | Rule |
 |---|---|
-| EntitySpeed | Дополнительное горизонтальное движение управляемого транспорта до **60 км/ч**: `60 / 72 = 0.833333…` блока за тик при 20 TPS. Диагональ не увеличивает предел. |
-| Strafe | Допуск записанных профилей Meteor и второго протестированного клиента: низкие прыжки, повороты, сход со льда, углы блоков. В лаве разрешён горизонтальный Strafe. |
-| Velocity | Разрешена отмена отдачи от ударов/взрывов и течения воды/лавы (`Liquids Horizontal/Vertical`: 0 или 1). |
-| NoSlow | Разрешены движение и спринт без замедления от использования предметов. |
-| ElytraFly Control | Допуск управляемого полёта: по умолчанию 100 км/ч по горизонтали, 10 км/ч по вертикали, подъём до 10 блоков от начала полёта. Настройки — `elytra-control`. |
-| Scaffold Tower Plain | Разрешён Plain с опорой и учётом задержки подтверждения одного блока. Для Fast ×2 послаблений Timer нет. |
-| Step / ReverseStep | Дополнительный подъём и спуск из step-height: по умолчанию 1 блок, максимум 2. |
-| Перлы / выталкивание | Близкий бросок в твёрдую стену/потолок блокируется по направлению полёта. Из твёрдого блока игрок поднимается на том же X/Z максимум на 3 блока. |
-| Действия внутри блоков | При пересечении тела с полным твёрдым блоком запрещены правый клик, использование предметов, установка блоков и кристаллов, взаимодействие с сущностями и запуск снарядов. Всю еду разрешено есть обеими руками. Вода/лава, сыпучие и неполные формы исключены. |
-| InstantRebreak / Silent-добыча | Ребрейк разрешён для `0 <= hardness < obsidianHardness`. Для обсидиана и более твёрдых блоков требуется свежая добыча. Эндерсундук разрешён. |
-| Packet Criticals | Стационарная пара: подъём Y на `0.0625…0.0626` и точный возврат; X/Z не меняются. |
-| Лимит плейсмента | **2 принятые установки блоков на игрока за серверный тик**. Обе руки и AirPlace имеют общий бюджет; дверь/кровать стоит одну установку. |
-| Свап и частота кристаллов | Кристалл должен быть в используемой сервером руке. В тик смены активного слота основной руки установка запрещена, со следующего серверного тика разрешена. `CrystalPlaceLimit: 6` — равномерные 6 CPS на игрока, обе руки вместе; 0 отключает лимит. |
-| Кристаллы без Rotate | Установка и удар не требуют наведения; удар допускается до 4,5 блока от глаз до ближайшей точки хитбокса. |
-| FastWeb / WrongBreak | STOP не создаёт предсказанный воздух в креативе. В выживании немгновенная паутина не получает исключение только из-за ранее мгновенно сломанного другого блока. |
-| SilentSwap | Атака отменяется в тик смены активного слота; со следующего серверного тика разрешена. |
-| FakeFly | Ограничен цикл «элитры → запуск полёта → нагрудник». Control требует пригодной для полёта экипировки при расчёте движения. |
+| EntitySpeed | Additional horizontal movement on controlled mounts and vehicles up to **60 km/h**: `60 / 72 = 0.833333…` blocks per tick at 20 TPS. Diagonal movement does not increase the limit. |
+| Strafe | Allows recorded Strafe profiles: low jumps, turns, leaving ice, and block corners. Horizontal Strafe is allowed in lava. |
+| Velocity | Cancelling hit/explosion knockback and water/lava flow is allowed (`Liquids Horizontal/Vertical`: 0 or 1). |
+| NoSlow | Movement and sprinting without item-use slowdown are allowed. |
+| ElytraFly Control | Allows controlled flight: defaults to 100 km/h horizontally, 10 km/h vertically, and a rise of up to 10 blocks above the flight start. Configurable in `elytra-control`. |
+| Scaffold Tower Plain | Allows Plain with block support and compensation for one pending block confirmation. Fast ×2 receives no Timer exemptions. |
+| Step / ReverseStep | Additional stepping up and down is controlled by step-height: 1 block by default, up to 2. |
+| Pearls / push out | Close-range throws into solid walls or ceilings are blocked based on the flight direction. Players inside a solid block are moved upward at the same X/Z, by up to 3 blocks. |
+| Actions inside blocks | When the player body intersects a full solid block, right-clicking, item use, block and crystal placement, entity interaction, and projectile launches are blocked. All food can be eaten with either hand. Water/lava, falling blocks, and partial block shapes are excluded. |
+| InstantRebreak / Silent mining | Rebreaking is allowed for `0 <= hardness < obsidianHardness`. Obsidian and harder blocks require a fresh mining cycle. Ender chests are allowed. |
+| Packet Criticals | A stationary packet pair: raise Y by `0.0625…0.0626`, then return exactly; X/Z remain unchanged. |
+| Placement limit | **2 accepted block placements per player per server tick**. Both hands and AirPlace share one budget; a door or bed counts as one placement. |
+| Crystal swap and placement rate | The crystal must be in the hand used by the server. Main-hand placement is blocked during a held-slot change tick and allowed starting on the next server tick. `CrystalPlaceLimit: 6` allows an evenly spaced 6 CPS per player across both hands; 0 disables the limit. |
+| Crystals without Rotate | Placement and attacks do not require aiming; attacks are allowed within 4.5 blocks from the eyes to the nearest point on the hitbox. |
+| FastWeb / WrongBreak | STOP does not create predicted air in creative mode. In survival, a cobweb that cannot be broken instantly does not receive an exemption merely because another block was previously broken instantly. |
+| SilentSwap | Attacks are cancelled during a held-slot change tick and allowed starting on the next server tick. |
+| FakeFly | The elytra → start flying → chestplate cycle is restricted. Control requires flight-capable equipment during movement prediction. |
 
-Настройки: `step-height: 1.0` (0 отключает дополнительный шаг, максимум 2), `PearlPhasePrevention: true`, `PushOutOfBlocks: true`, `CrystalPlaceLimit: 6` (0 отключает лимит). Кристаллы: интервал 166,7 мс с поправкой на серверный тик, без накопления пачки; отмена возвращает интервал. Криты: 20 пар/с, запас 4 пары. Пороги NoSlow/Knockback/Explosion фиксированы кодом; SprintC исключён.
+Settings: `step-height: 1.0` (0 disables additional stepping; maximum 2), `PearlPhasePrevention: true`, `PushOutOfBlocks: true`, `CrystalPlaceLimit: 6` (0 disables the limit). Crystals use a 166.7 ms interval adjusted for server ticks, with no burst accumulation; cancelled placements refund the interval. Criticals: 20 pairs/s, with a reserve of 4 pairs. NoSlow/Knockback/Explosion thresholds are fixed in code; SprintC is excluded.
 
 ```powershell
 git clone --branch folia-26.3-audited https://github.com/Upwqrd/LegacyGrim.git
@@ -32,4 +32,4 @@ cd LegacyGrim
 ```
 
 JAR: `bukkit/build/libs/grimac-bukkit-2.3.75-26.3-port.3.jar`.
-Сборка: toolchain Java 21, классы `--release 17`; запуск 26.3 — Java 25. Linux: `./gradlew`. PacketEvents включён; ServiceLoader проверяется при сборке. Существующие config.yml/punishments.yml сохраняйте. Через ViaBackwards транспорт старых клиентов не поддерживается; в offline-mode наблюдались отключения чата. Fabric и старые Spigot/Paper отдельно не проверены.
+Build: Java 21 toolchain, classes compiled with `--release 17`; running 26.3 requires Java 25. Linux: `./gradlew`. PacketEvents is bundled; ServiceLoader entries are verified during the build. Keep your existing config.yml/punishments.yml files. Vehicles for older clients through ViaBackwards are not supported; chat disconnections have been observed in offline mode. Fabric and older Spigot/Paper versions have not been tested separately.
