@@ -12,7 +12,7 @@ import com.github.retrooper.packetevents.protocol.world.states.type.StateTypes;
 import java.util.List;
 
 public final class FastWebAllowance {
-    public static final double HORIZONTAL_LIMIT = 24.0 / 72.0;
+    public static final double HORIZONTAL_LIMIT = 2.0;
 
     private static boolean touchingWeb(GrimPlayer p, SimpleCollisionBox body) {
         return Collisions.hasMaterial(p, body, (block, x, y, z) -> block.getType() == StateTypes.COBWEB

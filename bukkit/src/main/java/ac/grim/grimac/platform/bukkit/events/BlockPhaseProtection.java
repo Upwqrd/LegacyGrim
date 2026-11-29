@@ -4,6 +4,7 @@ import ac.grim.grimac.GrimAPI;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.math.Vector3dm;
 import ac.grim.grimac.utils.nmsutil.Collisions;
+import ac.grim.grimac.predictionengine.predictions.FastWebAllowance;
 import ac.grim.grimac.platform.api.Platform;
 import ac.grim.grimac.platform.api.scheduler.TaskHandle;
 import ac.grim.grimac.platform.bukkit.entity.BukkitGrimEntity;
@@ -187,7 +188,9 @@ public final class BlockPhaseProtection implements Listener {
         var to = event.getTo();
         if (from.getWorld() == null || !from.getWorld().equals(to.getWorld())) return;
         var movement = new Vector3dm(to.getX() - from.getX(), to.getY() - from.getY(), to.getZ() - from.getZ());
-        if (!Double.isFinite(movement.lengthSquared()) || movement.lengthSquared() > 1) return;
+        if (!Double.isFinite(movement.lengthSquared())
+                || Math.hypot(movement.getX(), movement.getZ()) > FastWebAllowance.HORIZONTAL_LIMIT + 1e-6
+                || Math.abs(movement.getY()) > 1) return;
         double half = event.getPlayer().getWidth() / 2;
         var body = new SimpleCollisionBox(from.getX() - half, from.getY(), from.getZ() - half,
                 from.getX() + half, from.getY() + event.getPlayer().getHeight(), from.getZ() + half);
