@@ -61,6 +61,13 @@ public final class StrafeAllowance {
         grounded = creditEnabled && player.onGround && !Collisions.isEmpty(player, player.boundingBox.copy().offset(
                 player.actualMovement.getX(), player.actualMovement.getY() - 0.03, player.actualMovement.getZ()));
         if (creditEnabled) limit = Math.max(limit, Math.min(hopping ? carryCeiling : burstCeiling, limit + speedCredit));
+        boolean reverseStep = player.lastOnGround && !player.onGround && creditEnabled
+                && player.getAllowedStepHeight() > 0 && player.actualMovement.getY() < 0;
+        if (reverseStep) {
+            var below = player.boundingBox.copy().offset(player.actualMovement.getX(), 0, player.actualMovement.getZ());
+            below.maxY = below.minY;
+            reverseStep = !Collisions.isEmpty(player, below.expandToCoordinate(0, -player.getAllowedStepHeight() - 1e-7, 0));
+        }
         int count = candidates.size();
         for (int i = 0; i < count; i++) {
             VectorData vanilla = candidates.get(i);
@@ -82,6 +89,9 @@ public final class StrafeAllowance {
                 if (vanilla.isJump()) candidates.add(source);
             }
             candidates.add(source.returnNewModified(movement, VectorData.VectorType.Strafe));
+            if (reverseStep && !source.isJump() && !source.isKnockback() && !source.isExplosion()
+                    && source.stuckSpeedMultiplier.getY() >= 1 && movement.getY() <= 0 && movement.getY() > -0.1F)
+                candidates.add(source.returnNewModified(movement.clone().setY(-0.1F), VectorData.VectorType.Strafe));
         }
     }
 
