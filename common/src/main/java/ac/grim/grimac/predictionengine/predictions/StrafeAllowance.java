@@ -66,7 +66,7 @@ public final class StrafeAllowance {
         if (reverseStep) {
             var below = player.boundingBox.copy().offset(player.actualMovement.getX(), 0, player.actualMovement.getZ());
             below.maxY = below.minY;
-            reverseStep = !Collisions.isEmpty(player, below.expandToCoordinate(0, -player.getAllowedStepHeight() - 1e-7, 0));
+            reverseStep = !Collisions.isEmpty(player, below.expandToCoordinate(0, -player.getAllowedStepHeight() - 2e-7, 0));
         }
         int count = candidates.size();
         for (int i = 0; i < count; i++) {
@@ -90,8 +90,10 @@ public final class StrafeAllowance {
             }
             candidates.add(source.returnNewModified(movement, VectorData.VectorType.Strafe));
             if (reverseStep && !source.isJump() && !source.isKnockback() && !source.isExplosion()
-                    && source.stuckSpeedMultiplier.getY() >= 1 && movement.getY() <= 0 && movement.getY() > -0.1F)
-                candidates.add(source.returnNewModified(movement.clone().setY(-0.1F), VectorData.VectorType.Strafe));
+                    && source.stuckSpeedMultiplier.getY() >= 1 && movement.getY() <= 0
+                    && movement.getY() > -player.getAllowedStepHeight() && player.actualMovement.getY() < movement.getY())
+                candidates.add(source.returnNewModified(movement.clone().setY(Math.max(-player.getAllowedStepHeight(),
+                        player.actualMovement.getY())), VectorData.VectorType.Strafe));
         }
     }
 
