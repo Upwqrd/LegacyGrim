@@ -58,11 +58,12 @@ public class FastBreak extends Check implements BlockBreakListener, PreViaPacket
     private StateType rebreakBlock;
     private boolean finishedBreak;
 
-    public void onWorldChange() {
+    public void resetMiningState() {
         targetBlockPosition = rebreakPosition = null;
         rebreakBlock = null;
         finishedBreak = false;
         maximumBlockDamage = 0;
+        startBreak = lastFinishBreak = 0;
     }
 
     private static boolean allowsRebreak(StateType type) {

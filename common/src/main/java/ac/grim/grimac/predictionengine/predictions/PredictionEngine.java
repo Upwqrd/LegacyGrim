@@ -9,7 +9,6 @@ import ac.grim.grimac.predictionengine.predictions.input.InputTransformer;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.data.IndexedVector3d;
 import ac.grim.grimac.utils.data.KnownInput;
-import ac.grim.grimac.utils.data.Triple;
 import ac.grim.grimac.utils.data.VectorData;
 import ac.grim.grimac.utils.math.Vector3dm;
 import ac.grim.grimac.utils.math.VectorUtils;
@@ -91,6 +90,7 @@ public class PredictionEngine {
         player.checkManager.get(SneakingEstimator.class).storePossibleVelocities(possibleVelocities);
 
         double bestInput = Double.MAX_VALUE;
+        boolean bestStepped = false;
 
         VectorData bestCollisionVel = null;
         Vector3dm beforeCollisionMovement = null;
@@ -133,11 +133,10 @@ public class PredictionEngine {
                 player.boundingBox = originalBB;
             }
 
-            // Returns pair of primary push movement, and then outputvel
-            Triple<Vector3dm, Vector3dm, Vector3dm> output = doSeekingWallCollisions(player, primaryPushMovement, originalClientVel, clientVelAfterInput);
-            primaryPushMovement = output.first();
-            Vector3dm realPrimaryPushMovement = output.third();
-            Vector3dm outputVel = clampMovementToHardBorder(player, output.second());
+            Vector3dm realPrimaryPushMovement = primaryPushMovement;
+            WallCollision output = doSeekingWallCollisions(player, primaryPushMovement, originalClientVel, clientVelAfterInput);
+            primaryPushMovement = output.input();
+            Vector3dm outputVel = clampMovementToHardBorder(player, output.movement());
 
             double resultAccuracy = outputVel.distanceSquared(player.actualMovement);
 
@@ -186,9 +185,10 @@ public class PredictionEngine {
                 bestCollisionVel.preUncertainty = clientVelAfterInput;
                 beforeCollisionMovement = primaryPushMovement;
                 realBeforeCollisionMovement = realPrimaryPushMovement;
+                bestStepped = output.stepped();
 
                 // We basically want to avoid falsing ground spoof, try to find a vector that works
-                if (player.wouldCollisionResultFlagGroundSpoof(primaryPushMovement.getY(), bestCollisionVel.vector.getY()))
+                if (player.wouldCollisionResultFlagGroundSpoof(primaryPushMovement.getY(), bestCollisionVel.vector.getY(), bestStepped))
                     resultAccuracy += 0.0001 * 0.0001;
 
                 bestInput = resultAccuracy;
@@ -207,6 +207,7 @@ public class PredictionEngine {
         player.clientVelocity = realBeforeCollisionMovement.clone();
         player.predictedVelocity = bestCollisionVel; // Set predicted vel to get the vector types later in the move method
         player.stuckSpeedMultiplier = bestCollisionVel.stuckSpeedMultiplier;
+        player.uncertaintyHandler.isStepMovement = bestStepped;
         player.boundingBox = originalBB;
 
         // If the closest vector is 0.03, consider it 0.03.
@@ -217,7 +218,9 @@ public class PredictionEngine {
         return beforeCollisionMovement;
     }
 
-    private Triple<Vector3dm, Vector3dm, Vector3dm> doSeekingWallCollisions(GrimPlayer player, Vector3dm primaryPushMovement, Vector3dm originalClientVel, VectorData clientVelAfterInput) {
+    private record WallCollision(Vector3dm input, Vector3dm movement, boolean stepped) {}
+
+    private WallCollision doSeekingWallCollisions(GrimPlayer player, Vector3dm primaryPushMovement, Vector3dm originalClientVel, VectorData clientVelAfterInput) {
         boolean vehicleKB = player.inVehicle() && clientVelAfterInput.isKnockback() && clientVelAfterInput.vector.getY() == 0;
         // Extra collision epsilon required for vehicles to be accurate
         double xAdditional = Math.signum(primaryPushMovement.getX()) * SimpleCollisionBox.COLLISION_EPSILON;
@@ -233,7 +236,8 @@ public class PredictionEngine {
         double testZ = primaryPushMovement.getZ() + zAdditional;
         Vector3dm testPrimaryPushMovement = new Vector3dm(testX, testY, testZ);
 
-        Vector3dm outputVel = Collisions.collide(player, testPrimaryPushMovement.getX(), testPrimaryPushMovement.getY(), testPrimaryPushMovement.getZ(), originalClientVel.getY(), clientVelAfterInput);
+        var collision = Collisions.collideWithStep(player, testX, testY, testZ, originalClientVel.getY(), clientVelAfterInput);
+        Vector3dm outputVel = collision.movement();
 
         if (testX == outputVel.getX()) { // the player didn't have X collision, don't ruin offset by collision epsilon
             testPrimaryPushMovement.setX(testPrimaryPushMovement.getX() - xAdditional);
@@ -250,7 +254,7 @@ public class PredictionEngine {
             outputVel.setZ(outputVel.getZ() - zAdditional);
         }
 
-        return new Triple<>(testPrimaryPushMovement, outputVel, primaryPushMovement);
+        return new WallCollision(testPrimaryPushMovement, outputVel, collision.stepped());
     }
 
     // 0.03 has some quite bad interactions with velocity + explosions (one extremely stupid line of code... thanks mojang)

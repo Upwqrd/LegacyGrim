@@ -34,7 +34,8 @@ public final class BlockPlaceLimiter implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlace(BlockPlaceEvent event) {
-        if (ItemTypes.getByName(event.getItemInHand().getType().getKey().toString()).getPlacedType() == null) return;
+        var itemType = ItemTypes.getByName(event.getItemInHand().getType().getKey().toString());
+        if (itemType != null && itemType.getPlacedType() == null) return;
         int limit = GrimAPI.INSTANCE.getConfigManager().getConfig().getIntElse("BlockPlaceLimit", 2);
         if (limit <= 0) return;
         Budget budget = budgets.computeIfAbsent(event.getPlayer().getUniqueId(), id -> new Budget());
