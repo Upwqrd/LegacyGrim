@@ -9,8 +9,9 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.world.Location;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 
-@CheckData(name = "CrashC", stableKey = "grim.crash.nan_position", description = "Sent non-finite position or rotation")
+@CheckData(name = "CrashC", stableKey = "grim.crash.nan_position", description = "Sent invalid position or rotation")
 public class CrashC extends Check implements PrePredictionPacketReceiveListener {
+    private static final float MAX_ABS_ROTATION = 10_000_000.0f;
     private static final Verbose V =
             Verbose.of("xyzYP={f64}, {f64}, {f64}, {f32}, {f32}");
 
@@ -22,10 +23,11 @@ public class CrashC extends Check implements PrePredictionPacketReceiveListener 
     public void onPrePredictionPacketReceive(PacketReceiveEvent event) {
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
             WrapperPlayClientPlayerFlying flying = new WrapperPlayClientPlayerFlying(event);
-            if (flying.hasPositionChanged()) {
+            if (flying.hasPositionChanged() || flying.hasRotationChanged()) {
                 Location pos = flying.getLocation();
-                if (!Double.isFinite(pos.getX()) || !Double.isFinite(pos.getY()) || !Double.isFinite(pos.getZ())
-                    || !Float.isFinite(pos.getYaw()) || !Float.isFinite(pos.getPitch())) {
+                boolean invalidPosition = flying.hasPositionChanged()
+                        && (!Double.isFinite(pos.getX()) || !Double.isFinite(pos.getY()) || !Double.isFinite(pos.getZ()));
+                if (invalidPosition || flying.hasRotationChanged() && invalidRotation(pos.getYaw(), pos.getPitch())) {
                     flag(V.write(verbose()).f64(pos.getX()).f64(pos.getY()).f64(pos.getZ()).f32(pos.getYaw()).f32(pos.getPitch()));
                     executeViolationSetback();
                     event.setCancelled(true);
@@ -33,5 +35,10 @@ public class CrashC extends Check implements PrePredictionPacketReceiveListener 
                 }
             }
         }
+    }
+
+    static boolean invalidRotation(float yaw, float pitch) {
+        return !Float.isFinite(yaw) || !Float.isFinite(pitch)
+                || Math.abs(yaw) > MAX_ABS_ROTATION || Math.abs(pitch) > MAX_ABS_ROTATION;
     }
 }

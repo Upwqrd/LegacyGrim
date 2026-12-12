@@ -16,7 +16,7 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPl
 @CheckData(name = "BadPacketsL", stableKey = "grim.badpackets.invalid_dig", description = "Sent impossible dig packet")
 public class BadPacketsL extends Check implements PacketReceiveListener {
     private static final Verbose V =
-            Verbose.of("pos={mcpos}, face={sint}, sequence={sint}, action={digging_lower}");
+            Verbose.of("pos=({sint}, {sint}, {sint}), face={sint}, sequence={sint}, action={digging_lower}");
 
     public BadPacketsL(GrimPlayer player) {
         super(player);
@@ -48,7 +48,7 @@ public class BadPacketsL extends Check implements PacketReceiveListener {
             ) {
                 final Vector3i pos = packet.getBlockPosition();
                 var buf = V.write(verbose())
-                        .mcPos(pos.getX(), pos.getY(), pos.getZ())
+                        .sint(pos.getX()).sint(pos.getY()).sint(pos.getZ())
                         .sint(packet.getBlockFaceId())
                         .sint(packet.getSequence())
                         .uint(VerboseCodecs.enumId(packet.getAction()));
