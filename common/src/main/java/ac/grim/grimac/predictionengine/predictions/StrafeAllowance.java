@@ -6,13 +6,13 @@ import ac.grim.grimac.utils.math.Vector3dm;
 import ac.grim.grimac.utils.nmsutil.BlockProperties;
 import ac.grim.grimac.utils.nmsutil.Collisions;
 import ac.grim.grimac.utils.nmsutil.JumpPower;
+import ac.grim.grimac.utils.nmsutil.StuckSpeed;
 import com.github.retrooper.packetevents.protocol.potion.PotionTypes;
 import com.github.retrooper.packetevents.util.Vector3d;
 
 import java.util.List;
 
 public final class StrafeAllowance {
-    private double webLimit;
     private boolean previousHop, enabled, hopping, onIce, landed, grounded, creditEnabled;
     private double previousSpeed, previousJumpSpeed, limit, iceSpeed;
     private double speedCredit, profileLimit, burstCeiling, carryCeiling, creditCeiling;
@@ -25,7 +25,8 @@ public final class StrafeAllowance {
     public void addCandidates(GrimPlayer player, List<VectorData> candidates, boolean normalMovement) {
         enabled = normalMovement && !player.inVehicle() && !player.isFlying && !player.isGliding
                 && !player.wasFlying && !player.wasGliding && !player.isClimbing
-                && (!player.isSwimming || player.wasTouchingWater) && !player.isSneaking
+                && (!player.isSwimming || player.wasTouchingWater)
+                && (!player.isSneaking || StuckSpeed.isCobweb(player.stuckSpeedMultiplier))
                 && player.hasGravity
                 && !player.uncertaintyHandler.influencedByBouncyBlock()
                 && !player.packetStateData.tryingToRiptide
@@ -40,15 +41,16 @@ public final class StrafeAllowance {
         var slowness = player.compensatedEntities.getPotionLevelForPlayer(PotionTypes.SLOWNESS);
         if (speed.isPresent()) base *= 1 + 0.2 * (speed.getAsInt() + 1);
         if (slowness.isPresent()) base *= Math.max(0, 1 - 0.15 * (slowness.getAsInt() + 1));
-        webLimit = FastWebAllowance.horizontalLimit(player);
         onIce = player.lastOnGround && BlockProperties.getFriction(player, player.mainSupportingBlockData,
                 new Vector3d(player.lastX, player.lastY, player.lastZ)) >= 0.98F;
         burstCeiling = airSpeed(base, groundSpeed(base, true), true);
         carryCeiling = base * (0.615615 / 0.2873);
         creditCeiling = Math.max(0, burstCeiling - base);
-        creditEnabled = !onIce && !player.wasTouchingWater && !player.wasTouchingLava;
+        creditEnabled = !onIce && !player.wasTouchingWater && !player.wasTouchingLava
+                && !StuckSpeed.isCobweb(player.stuckSpeedMultiplier);
         speedCredit = creditEnabled ? Math.min(speedCredit, creditCeiling) : 0;
-        hopping = !player.wasTouchingWater && player.lastOnGround && !player.onGround && player.actualMovement.getY() > 0;
+        hopping = !player.wasTouchingWater && !player.wasTouchingLava
+                && player.lastOnGround && !player.onGround && player.actualMovement.getY() > 0;
         if (hopping) iceSpeed = 0;
         else if (iceSpeed > 0) iceSpeed = previousHop ? airSpeed(base, iceSpeed, true) : iceSpeed * (158.0 / 159.0);
         if (hopping && (Math.abs(JumpPower.getJumpPower(player) - 0.42F) > 1e-6
@@ -73,7 +75,8 @@ public final class StrafeAllowance {
         int count = candidates.size();
         for (int i = 0; i < count; i++) {
             VectorData vanilla = candidates.get(i);
-            if (vanilla.isTrident() || vanilla.isZeroPointZeroThree() || vanilla.isSwimHop()
+            if (player.isSneaking && !StuckSpeed.isCobweb(vanilla.stuckSpeedMultiplier)) continue;
+            if (vanilla.isTrident() || vanilla.isZeroPointZeroThree() || vanilla.isSwimHop() && !player.wasTouchingLava
                     || vanilla.isFlipSneaking() || !finite(vanilla.vector)
                     || vanilla.input == null
                     || vanilla.input.lengthSquared() == 0 && !player.supportsEndTickPreVia()) continue;
@@ -81,7 +84,8 @@ public final class StrafeAllowance {
                 limit = Math.max(limit, Math.hypot(vanilla.vector.getX(), vanilla.vector.getZ()));
             Vector3dm movement = vanilla.vector.clone();
             VectorData source = vanilla;
-            if (hopping && !vanilla.isKnockback() && !vanilla.isExplosion()) {
+            // Web candidates already carry the correct jump or fall speed. Only adjust their horizontal motion.
+            if (hopping && !StuckSpeed.isCobweb(vanilla.stuckSpeedMultiplier) && !vanilla.isKnockback() && !vanilla.isExplosion()) {
                 var jump = player.compensatedEntities.getPotionLevelForPlayer(PotionTypes.JUMP_BOOST);
                 double boost = jump.isPresent() ? (jump.getAsInt() + 1) * 0.1F : 0;
                 double stuckY = vanilla.stuckSpeedMultiplier.getY();
@@ -102,12 +106,12 @@ public final class StrafeAllowance {
     public Vector3dm movement(VectorData candidate, Vector3dm physics, Vector3dm requested) {
         double candidateLimit = candidate.isKnockback() || candidate.isExplosion()
                 || candidate.stuckSpeedMultiplier.getX() < 1 || candidate.stuckSpeedMultiplier.getZ() < 1 ? profileLimit : limit;
-        double cap = candidateLimit * Math.max(0, Math.min(1,
-                Math.min(candidate.stuckSpeedMultiplier.getX(), candidate.stuckSpeedMultiplier.getZ())));
+        double slowdown = Math.min(candidate.stuckSpeedMultiplier.getX(), candidate.stuckSpeedMultiplier.getZ());
+        if (candidate.lastVector != null && candidate.lastVector.vectorType == VectorData.VectorType.FastWeb)
+            slowdown = FastWebAllowance.MOVEMENT_MULTIPLIER;
+        double cap = candidateLimit * Math.max(0, Math.min(1, slowdown));
         if (!candidate.isKnockback() && !candidate.isExplosion())
             cap = Math.max(cap, Math.hypot(physics.getX(), physics.getZ()));
-        if (candidate.vectorType == VectorData.VectorType.FastWeb)
-            cap = webLimit;
         return boundedMovement(physics, requested, cap);
     }
 

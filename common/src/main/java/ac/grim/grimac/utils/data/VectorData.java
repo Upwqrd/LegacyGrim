@@ -142,7 +142,6 @@ public class VectorData {
         Flip_Sneaking,
         Flip_Use_Item,
         EntityPushing,
-        FastWeb,
-        FastWebNormal
+        FastWeb
     }
 }
