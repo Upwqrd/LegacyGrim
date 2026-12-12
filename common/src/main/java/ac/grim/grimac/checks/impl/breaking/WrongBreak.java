@@ -29,7 +29,7 @@ public class WrongBreak extends Check implements BlockBreakListener {
         super(player);
     }
 
-    public void onWorldChange() {
+    public void resetMiningState() {
         lastBlock = lastCancelledBlock = lastLastBlock = null;
         lastBlockWasInstantBreak = false;
     }

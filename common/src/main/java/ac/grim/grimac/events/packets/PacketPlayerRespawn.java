@@ -192,6 +192,8 @@ public class PacketPlayerRespawn extends PacketListenerAbstract {
 
                 player.checkManager.get(BadPacketsE.class).handleRespawn(); // Reminder ticks reset
                 player.checkManager.get(BadPacketsG.class).handleRespawn();
+                player.checkManager.get(FastBreak.class).resetMiningState();
+                player.checkManager.get(WrongBreak.class).resetMiningState();
 
                 // compensate for immediate respawn gamerule
                 if (player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_15)) {
@@ -206,8 +208,6 @@ public class PacketPlayerRespawn extends PacketListenerAbstract {
                     ChunkSectionCache.releaseSharedSections(player.compensatedWorld);
                     player.compensatedWorld.chunks.clear();
                     player.compensatedWorld.clearPredictions();
-                    player.checkManager.get(FastBreak.class).onWorldChange();
-                    player.checkManager.get(WrongBreak.class).onWorldChange();
                     player.compensatedGeysers.clear();
                     player.compensatedWorld.isRaining = false;
                     player.checkManager.get(BadPacketsH.class).onWorldChange();

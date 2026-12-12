@@ -752,11 +752,15 @@ public class GrimPlayer implements GrimUser {
     }
 
     public boolean wouldCollisionResultFlagGroundSpoof(double inputY, double collisionY) {
+        return wouldCollisionResultFlagGroundSpoof(inputY, collisionY, uncertaintyHandler.isStepMovement);
+    }
+
+    public boolean wouldCollisionResultFlagGroundSpoof(double inputY, double collisionY, boolean stepped) {
         boolean verticalCollision = inputY != collisionY;
         boolean calculatedOnGround = verticalCollision && inputY < 0.0D;
 
         // We don't care about ground results here
-        if (exemptOnGround()) return false;
+        if (stepped || exemptOnGroundWithoutStep()) return false;
 
         // If the player is on the ground with a y velocity of 0, let the player decide (too close to call)
         if (inputY == -SimpleCollisionBox.COLLISION_EPSILON && collisionY > -SimpleCollisionBox.COLLISION_EPSILON && collisionY <= 0)
@@ -766,9 +770,13 @@ public class GrimPlayer implements GrimUser {
     }
 
     public boolean exemptOnGround() {
+        return uncertaintyHandler.isStepMovement || exemptOnGroundWithoutStep();
+    }
+
+    private boolean exemptOnGroundWithoutStep() {
         return inVehicle()
                 || Collections.max(uncertaintyHandler.pistonX) != 0 || Collections.max(uncertaintyHandler.pistonY) != 0
-                || Collections.max(uncertaintyHandler.pistonZ) != 0 || uncertaintyHandler.isStepMovement
+                || Collections.max(uncertaintyHandler.pistonZ) != 0
                 || isFlying || compensatedEntities.self.isDead || isInBed || lastInBed || uncertaintyHandler.lastFlyingStatusChange.hasOccurredSince(30)
                 || uncertaintyHandler.lastHardCollidingLerpingEntity.hasOccurredSince(3) || uncertaintyHandler.isOrWasNearGlitchyBlock;
     }
