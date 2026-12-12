@@ -12,6 +12,8 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
 
 import java.util.Map;
 import java.util.UUID;
@@ -37,9 +39,21 @@ public final class GlideSwapGuard implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onArmor(PlayerArmorChangeEvent event) {
         if (event.getSlotType() != PlayerArmorChangeEvent.SlotType.CHEST) return;
-        if (event.getNewItem().getType() == Material.ELYTRA)
-            equippedSince.putIfAbsent(event.getPlayer().getUniqueId(), Bukkit.getCurrentTick());
-        else equippedSince.remove(event.getPlayer().getUniqueId());
+        if (event.getNewItem().getType() != Material.ELYTRA) {
+            equippedSince.remove(event.getPlayer().getUniqueId());
+        } else if (event.getOldItem().getType() != Material.ELYTRA
+                || !ignoringWear(event.getOldItem()).equals(ignoringWear(event.getNewItem()))) {
+            equippedSince.put(event.getPlayer().getUniqueId(), Bukkit.getCurrentTick());
+        }
+    }
+
+    private static ItemStack ignoringWear(ItemStack item) {
+        ItemStack copy = item.clone();
+        if (copy.getItemMeta() instanceof Damageable damageable) {
+            damageable.setDamage(0);
+            copy.setItemMeta(damageable);
+        }
+        return copy;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
