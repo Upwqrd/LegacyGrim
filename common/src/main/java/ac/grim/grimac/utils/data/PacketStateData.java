@@ -44,6 +44,11 @@ public class PacketStateData {
     public boolean lastServerTransWasValid = false;
     @Getter
     private int slowedByUsingItemSlot = Integer.MIN_VALUE;
+    private InteractionHand riptideUseHand;
+    private int riptideUseSlot = Integer.MIN_VALUE;
+    private int riptideUseTicks;
+    // A trident needs ten use ticks. Allow two ticks for packet ordering and translation.
+    private static final int MIN_RIPTIDE_USE_TICKS = 8;
     public boolean sendingBundlePacket;
     public boolean showsDeathScreen = true;
 
@@ -52,6 +57,37 @@ public class PacketStateData {
 
     public void setSlowedByUsingItem(boolean slowedByUsingItem) {
         slowedByUsingItemSlot = slowedByUsingItem ? lastSlotSelected : Integer.MIN_VALUE;
+    }
+
+    public void trackRiptideUse(InteractionHand hand, boolean eligible) {
+        cancelRiptideUse();
+        if (eligible) {
+            riptideUseHand = hand;
+            riptideUseSlot = lastSlotSelected;
+        }
+    }
+
+    public void onRiptideUseTick() {
+        if (riptideUseHand != null && riptideUseTicks < MIN_RIPTIDE_USE_TICKS) riptideUseTicks++;
+    }
+
+    public void cancelRiptideUse() {
+        riptideUseHand = null;
+        riptideUseSlot = Integer.MIN_VALUE;
+        riptideUseTicks = 0;
+    }
+
+    public void onRiptideSlotChange(int slot) {
+        if (riptideUseHand == InteractionHand.MAIN_HAND && slot != riptideUseSlot) cancelRiptideUse();
+    }
+
+    public InteractionHand releaseRiptideUse() {
+        InteractionHand hand = riptideUseHand;
+        boolean valid = hand != null
+                && (hand == InteractionHand.OFF_HAND || riptideUseSlot == lastSlotSelected)
+                && riptideUseTicks >= MIN_RIPTIDE_USE_TICKS;
+        cancelRiptideUse();
+        return valid ? hand : null;
     }
 
     public boolean isSlowedByUsingItem() {
