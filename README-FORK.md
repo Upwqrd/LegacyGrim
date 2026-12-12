@@ -7,6 +7,7 @@ Target platform: **Canvas/Folia 26.3, Java 25**. Fork branch: [folia-26.3-audite
 |---|---|
 | EntitySpeed | Additional horizontal movement on controlled mounts and vehicles up to **60 km/h**: `60 / 72 = 0.833333…` blocks per tick at 20 TPS. Diagonal movement does not increase the limit. |
 | Strafe | Allows recorded Strafe profiles: low jumps, turns, leaving ice, and block corners. Horizontal Strafe is allowed in lava. |
+| FastWeb | Cobweb predictions can retain up to **60%** of pre-web horizontal movement. Once web slowdown is active, FastWeb limits its vertical movement allowance to **10.34 km/h** at 20 TPS. Upward movement still requires upward velocity from the movement prediction. Vanilla predictions remain available. FastWeb is disabled during elytra gliding and on the first tick after gliding. |
 | Velocity | Cancelling hit/explosion knockback and water/lava flow is allowed (`Liquids Horizontal/Vertical`: 0 or 1). |
 | NoSlow | Movement and sprinting without item-use slowdown are allowed. |
 | ElytraFly Control | Allows controlled flight: defaults to 100 km/h horizontally, 10 km/h vertically, and a rise of up to 10 blocks above the flight start. Configurable in `elytra-control`. |

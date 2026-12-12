@@ -67,6 +67,7 @@ public class PredictionEngine {
         }
 
         EntitySpeedAllowance.addCandidates(player, possibleVelocities);
+        if (this instanceof PredictionEngineNormal) FastWebAllowance.addCandidates(player, possibleVelocities);
         if (this instanceof PredictionEngineElytra) player.getElytraControl().addCandidates(player, possibleVelocities);
         player.strafeAllowance.addCandidates(player, possibleVelocities, this instanceof PredictionEngineNormal || this instanceof PredictionEngineLava || this instanceof PredictionEngineWater);
         if (this instanceof PredictionEngineNormal) player.scaffoldTowerAllowance.addCandidates(player, possibleVelocities);
