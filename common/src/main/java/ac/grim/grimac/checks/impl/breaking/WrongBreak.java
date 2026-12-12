@@ -19,7 +19,7 @@ import com.github.retrooper.packetevents.util.Vector3i;
 @CheckData(name = "WrongBreak", stableKey = "grim.breaking.wrong_break", description = "Sent block break progress for a different block than the one being mined")
 public class WrongBreak extends Check implements BlockBreakListener {
     private static final Verbose V =
-            Verbose.of("action={digging}, last=[{mcpos}|null], pos={mcpos}");
+            Verbose.of("action={digging}, last=[({sint}, {sint}, {sint})|null], pos=({sint}, {sint}, {sint})");
 
     private final int exemptedY = player.getClientVersion().isOlderThan(ClientVersion.V_1_8) ? 255 : (PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_14) ? -1 : 4095);
     private boolean lastBlockWasInstantBreak = false;
@@ -74,8 +74,10 @@ public class WrongBreak extends Check implements BlockBreakListener {
                 if (player.getClientVersion().isOlderThan(ClientVersion.V_1_14_4) || (!lastBlockWasInstantBreak && pos.equals(lastCancelledBlock))) {
                     var buf = V.write(verbose()).uint(VerboseCodecs.enumId(DiggingAction.CANCELLED_DIGGING))
                             .bool(lastBlock != null)
-                            .mcPos(lastBlock == null ? 0 : lastBlock.x, lastBlock == null ? 0 : lastBlock.y, lastBlock == null ? 0 : lastBlock.z)
-                            .mcPos(pos.x, pos.y, pos.z);
+                            .sint(lastBlock == null ? 0 : lastBlock.x)
+                            .sint(lastBlock == null ? 0 : lastBlock.y)
+                            .sint(lastBlock == null ? 0 : lastBlock.z)
+                            .sint(pos.x).sint(pos.y).sint(pos.z);
                     if (flag(buf)) {
                         if (shouldModifyPackets()) {
                             blockBreak.cancel();
@@ -98,8 +100,10 @@ public class WrongBreak extends Check implements BlockBreakListener {
                     || blockBreak.block.getType() == StateTypes.COBWEB && !BlockBreakSpeed.couldInstantlyBreakBlock(player, StateTypes.COBWEB)) && !pos.equals(lastBlock)) {
                 var buf = V.write(verbose()).uint(VerboseCodecs.enumId(DiggingAction.FINISHED_DIGGING))
                         .bool(lastBlock != null)
-                        .mcPos(lastBlock == null ? 0 : lastBlock.x, lastBlock == null ? 0 : lastBlock.y, lastBlock == null ? 0 : lastBlock.z)
-                        .mcPos(pos.x, pos.y, pos.z);
+                        .sint(lastBlock == null ? 0 : lastBlock.x)
+                        .sint(lastBlock == null ? 0 : lastBlock.y)
+                        .sint(lastBlock == null ? 0 : lastBlock.z)
+                        .sint(pos.x).sint(pos.y).sint(pos.z);
                 if (flag(buf)) {
                     if (shouldModifyPackets()) {
                         blockBreak.cancel();

@@ -18,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
 @CheckData(name = "BadPacketsU", stableKey = "grim.badpackets.invalid_block_placement", description = "Sent impossible use item packet")
 public class BadPacketsU extends Check implements PreViaPacketReceiveListener {
     private static final Verbose V =
-            Verbose.of("xyz={mcpos}, cursor={cursor}, item={bool}");
+            Verbose.of("xyz=({sint}, {sint}, {sint}), cursor={cursor}, item={bool}");
 
     public BadPacketsU(GrimPlayer player) {
         super(player);
@@ -54,7 +54,7 @@ public class BadPacketsU extends Check implements PreViaPacketReceiveListener {
                 || cursor.z != 0
         ) {
             var buf = V.write(verbose())
-                    .mcPos(pos.x, pos.y, pos.z)
+                    .sint(pos.x).sint(pos.y).sint(pos.z)
                     .cursor(cursor.x, cursor.y, cursor.z)
                     .bool(!failedItemCheck);
             if (flag(buf) && shouldModifyPackets()) {

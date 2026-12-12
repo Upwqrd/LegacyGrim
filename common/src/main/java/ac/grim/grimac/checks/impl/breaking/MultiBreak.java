@@ -21,7 +21,7 @@ import java.util.List;
 @CheckData(name = "MultiBreak", stableKey = "grim.breaking.multi_break", description = "Tried to break multiple different blocks in the same movement tick", experimental = true)
 public class MultiBreak extends Check implements BlockBreakListener, PreViaPacketReceiveListener, PostPredictionListener {
     private static final Verbose V =
-            Verbose.of("face={face}, lastFace={face}, pos={mcpos}, lastPos={mcpos}");
+            Verbose.of("face={face}, lastFace={face}, pos=({sint}, {sint}, {sint}), lastPos=({sint}, {sint}, {sint})");
 
     private final List<FlagData> flags = new ArrayList<>();
     private boolean hasBroken;
@@ -43,8 +43,8 @@ public class MultiBreak extends Check implements BlockBreakListener, PreViaPacke
             final int previousFace = VerboseCodecs.enumId(lastFace);
             if (!player.canSkipTicks()) {
                 var buf = V.write(verbose()).uint(face).uint(previousFace)
-                        .mcPos(blockBreak.position.x, blockBreak.position.y, blockBreak.position.z)
-                        .mcPos(lastPos.x, lastPos.y, lastPos.z);
+                        .sint(blockBreak.position.x).sint(blockBreak.position.y).sint(blockBreak.position.z)
+                        .sint(lastPos.x).sint(lastPos.y).sint(lastPos.z);
                 if (flag(buf) && shouldModifyPackets()) {
                     blockBreak.cancel();
                 }
@@ -69,15 +69,17 @@ public class MultiBreak extends Check implements BlockBreakListener, PreViaPacke
     public void onPredictionComplete(PredictionComplete predictionComplete) {
         if (!player.canSkipTicks()) return;
 
-        if (player.isTickingReliablyFor(3)) {
-            for (FlagData data : flags) {
-                flag(V.write(verbose()).uint(data.face()).uint(data.previousFace())
-                        .mcPos(data.pos().x, data.pos().y, data.pos().z)
-                        .mcPos(data.previousPos().x, data.previousPos().y, data.previousPos().z));
+        try {
+            if (player.isTickingReliablyFor(3)) {
+                for (FlagData data : flags) {
+                    flag(V.write(verbose()).uint(data.face()).uint(data.previousFace())
+                            .sint(data.pos().x).sint(data.pos().y).sint(data.pos().z)
+                            .sint(data.previousPos().x).sint(data.previousPos().y).sint(data.previousPos().z));
+                }
             }
+        } finally {
+            flags.clear();
         }
-
-        flags.clear();
     }
 
     private record FlagData(int face, int previousFace, Vector3i pos, Vector3i previousPos) {}

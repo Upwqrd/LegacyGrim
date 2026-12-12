@@ -20,7 +20,7 @@ import java.util.List;
 
 @CheckData(name = "MultiPlace", stableKey = "grim.scaffolding.multi_place", description = "Placed multiple blocks in a tick", experimental = true)
 public class MultiPlace extends BlockPlaceCheck implements PacketReceiveListener, PostPredictionListener, BlockPlaceListener {
-    private static final Verbose V = Verbose.of("face={face}, lastFace={face}, cursor={cursor}, lastCursor={cursor}, pos={mcpos}, lastPos={mcpos}");
+    private static final Verbose V = Verbose.of("face={face}, lastFace={face}, cursor={cursor}, lastCursor={cursor}, pos=({sint}, {sint}, {sint}), lastPos=({sint}, {sint}, {sint})");
 
     private final List<FlagData> flags = new ArrayList<>();
     private boolean hasPlaced;
@@ -45,8 +45,8 @@ public class MultiPlace extends BlockPlaceCheck implements PacketReceiveListener
                 var buf = V.write(verbose()).uint(faceId).uint(lastFaceId)
                         .cursor(cursor.x, cursor.y, cursor.z)
                         .cursor(lastCursor.x, lastCursor.y, lastCursor.z)
-                        .mcPos(pos.x, pos.y, pos.z)
-                        .mcPos(lastPos.x, lastPos.y, lastPos.z);
+                        .sint(pos.x).sint(pos.y).sint(pos.z)
+                        .sint(lastPos.x).sint(lastPos.y).sint(lastPos.z);
                 if (flag(buf)
                         && shouldModifyPackets() && shouldCancel()) {
                     place.resync();
@@ -73,17 +73,19 @@ public class MultiPlace extends BlockPlaceCheck implements PacketReceiveListener
     public void onPredictionComplete(PredictionComplete predictionComplete) {
         if (!player.canSkipTicks()) return;
 
-        if (player.isTickingReliablyFor(3)) {
-            for (FlagData data : flags) {
-                flag(V.write(verbose()).uint(data.face()).uint(data.lastFace())
-                        .cursor(data.cursor().x, data.cursor().y, data.cursor().z)
-                        .cursor(data.lastCursor().x, data.lastCursor().y, data.lastCursor().z)
-                        .mcPos(data.pos().x, data.pos().y, data.pos().z)
-                        .mcPos(data.lastPos().x, data.lastPos().y, data.lastPos().z));
+        try {
+            if (player.isTickingReliablyFor(3)) {
+                for (FlagData data : flags) {
+                    flag(V.write(verbose()).uint(data.face()).uint(data.lastFace())
+                            .cursor(data.cursor().x, data.cursor().y, data.cursor().z)
+                            .cursor(data.lastCursor().x, data.lastCursor().y, data.lastCursor().z)
+                            .sint(data.pos().x).sint(data.pos().y).sint(data.pos().z)
+                            .sint(data.lastPos().x).sint(data.lastPos().y).sint(data.lastPos().z));
+                }
             }
+        } finally {
+            flags.clear();
         }
-
-        flags.clear();
     }
 
     private record FlagData(

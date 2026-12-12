@@ -37,17 +37,23 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
         ItemStack item = player.inventory.getItemInHand(hand);
 
         if (item == null) {
+            player.packetStateData.cancelRiptideUse();
             player.packetStateData.setSlowedByUsingItem(false);
             return;
         }
 
         if (player.checkManager.getCompensatedCooldown().hasItem(item)) {
+            player.packetStateData.cancelRiptideUse();
             boolean valid = !player.packetStateData.isSlowedByUsingItem() || player.packetStateData.itemInUseHand == hand;
             if (valid) player.packetStateData.setSlowedByUsingItem(false); // resync, not required
             return; // The player has a cooldown, and therefore cannot use this item!
         }
 
         final ItemType material = item.getType();
+        player.packetStateData.trackRiptideUse(hand, material == ItemTypes.TRIDENT
+                && item.getEnchantmentLevel(EnchantmentTypes.RIPTIDE) > 0
+                && player.isInWaterOrRain()
+                && (!item.isDamageableItem() || item.getDamageValue() < item.getMaxDamage() - 1));
         final ItemBehaviour itemBehaviour = ItemBehaviourRegistry.getItemBehaviour(player, material);
 
         if (itemBehaviour.canUse(item, player.compensatedWorld, player, hand)) {
@@ -59,30 +65,45 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
+        if (event.isCancelled()) return;
         if (event.getPacketType() == PacketType.Play.Client.PLAYER_DIGGING) {
             WrapperPlayClientPlayerDigging dig = new WrapperPlayClientPlayerDigging(event);
+            final GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
+            if (player == null) return;
 
-            if (dig.getAction() == DiggingAction.RELEASE_USE_ITEM) {
-                final GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
-                if (player == null) return;
+            if (dig.getAction() != DiggingAction.RELEASE_USE_ITEM) {
+                if (dig.getAction() == DiggingAction.SWAP_ITEM_WITH_OFFHAND
+                        || dig.getAction() == DiggingAction.DROP_ITEM
+                        || dig.getAction() == DiggingAction.DROP_ITEM_STACK) {
+                    player.packetStateData.cancelRiptideUse();
+                }
+                return;
+            }
 
-                boolean wasUsingItem = player.packetStateData.isSlowedByUsingItem();
-                player.packetStateData.setSlowedByUsingItem(false);
-                player.packetStateData.slowedByUsingItemTransaction = player.lastTransactionReceived.get();
+            InteractionHand riptideHand = player.packetStateData.releaseRiptideUse();
+            player.packetStateData.setSlowedByUsingItem(false);
+            player.packetStateData.slowedByUsingItemTransaction = player.lastTransactionReceived.get();
 
-                if (wasUsingItem && PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_13)) {
-                    ItemStack hand = player.inventory.getItemInHand(player.packetStateData.itemInUseHand);
-
-                    if (hand.getType() == ItemTypes.TRIDENT && hand.getEnchantmentLevel(EnchantmentTypes.RIPTIDE) > 0) {
-                        player.packetStateData.tryingToRiptide = true;
-                    }
+            if (riptideHand != null && PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_13)) {
+                ItemStack held = player.inventory.getItemInHand(riptideHand);
+                if (held != null && held.getType() == ItemTypes.TRIDENT
+                        && held.getEnchantmentLevel(EnchantmentTypes.RIPTIDE) > 0
+                        && (!held.isDamageableItem() || held.getDamageValue() < held.getMaxDamage() - 1)
+                        && !player.checkManager.getCompensatedCooldown().hasItem(held)) {
+                    player.packetStateData.tryingToRiptide = true;
                 }
             }
         }
 
         if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType()) || event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END) {
             final GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
-            if (player == null || !player.packetStateData.isSlowedByUsingItem()) return;
+            if (player == null) return;
+            if (player.packetStateData.lastPacketWasTeleport) player.packetStateData.cancelRiptideUse();
+            else if (player.supportsEndTick() ? event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END
+                    : WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
+                player.packetStateData.onRiptideUseTick();
+            }
+            if (!player.packetStateData.isSlowedByUsingItem()) return;
 
             if (!player.packetStateData.lastPacketWasTeleport && !player.packetStateData.lastPacketWasOnePointSeventeenDuplicate) {
                 boolean slotChanged = player.packetStateData.itemInUseHand != InteractionHand.OFF_HAND
@@ -109,6 +130,7 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
             CheckManagerListener.handleQueuedPlaces(player, false, 0, 0, System.currentTimeMillis());
 
             if (player.packetStateData.lastSlotSelected != slot) {
+                player.packetStateData.onRiptideSlotChange(slot);
                 if (player.isResetItemUsageOnSlotChange() && GrimAPI.INSTANCE.getItemResetHandler().getItemUsageHand(player.platformPlayer) == InteractionHand.MAIN_HAND) {
                     GrimAPI.INSTANCE.getItemResetHandler().resetItemUsage(player.platformPlayer);
                 }
@@ -120,6 +142,12 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
                 }
             }
             player.packetStateData.lastSlotSelected = slot;
+        }
+
+        if (event.getPacketType() == PacketType.Play.Client.TELEPORT_CONFIRM
+                || event.getPacketType() == PacketType.Play.Client.CLICK_WINDOW) {
+            final GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
+            if (player != null) player.packetStateData.cancelRiptideUse();
         }
 
         if (event.getPacketType() == PacketType.Play.Client.USE_ITEM || (event.getPacketType() == PacketType.Play.Client.PLAYER_BLOCK_PLACEMENT && new WrapperPlayClientPlayerBlockPlacement(event).getFace() == BlockFace.OTHER)) {
