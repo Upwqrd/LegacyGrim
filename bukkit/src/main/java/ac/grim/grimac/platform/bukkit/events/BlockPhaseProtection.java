@@ -120,9 +120,12 @@ public final class BlockPhaseProtection implements Listener {
         int obstruction = obstructions(player, current);
         if (obstruction != 2) return;
         Location exit = null;
+        int maxHeight = current.getWorld().getMaxHeight();
         for (int up = 1; up <= 3; up++) {
+            double exitY = Math.floor(current.getY()) + up;
+            if (exitY >= maxHeight) break;
             Location candidate = current.clone();
-            candidate.setY(Math.floor(current.getY()) + up);
+            candidate.setY(exitY);
             if (obstructions(player, candidate) == 0) { exit = candidate; break; }
         }
         if (exit == null) return;
