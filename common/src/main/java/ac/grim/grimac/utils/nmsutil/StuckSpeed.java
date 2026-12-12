@@ -25,6 +25,10 @@ public class StuckSpeed {
             POWDER_SNOW
     };
 
+    public static boolean isCobweb(IndexedVector3d multiplier) {
+        return multiplier == COBWEB || multiplier == COBWEB_WEAVING;
+    }
+
     // 0.03 hack
     public static int checkStuckSpeed(GrimPlayer player, double expand) {
         // Use the bounding box for after the player's movement is applied

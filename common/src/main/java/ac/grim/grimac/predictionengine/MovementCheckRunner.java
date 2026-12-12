@@ -58,12 +58,19 @@ public class MovementCheckRunner extends GrimProcessor {
     // Averaged over 20000 predictions
     public static double longPredictionNanos = 0.3 * 1e6;
     private boolean allowSprintJumpingWithElytra = true;
+    // Publish the exact checked move from the packet thread for Folia's move validation.
+    private volatile PositionUpdate verifiedMove;
+
+    public PositionUpdate getVerifiedMove() {
+        return verifiedMove;
+    }
 
     public MovementCheckRunner(GrimPlayer player) {
         super(player);
     }
 
     public void processAndCheckMovementPacket(PositionUpdate data) {
+        verifiedMove = null;
         // The player is in an unloaded chunk and didn't teleport
         // OR
         // This teleport wasn't valid as the player STILL hasn't loaded this damn chunk.
@@ -577,6 +584,12 @@ public class MovementCheckRunner extends GrimProcessor {
 
         // No, don't comment about the sqrt call.  It doesn't matter unless you run sqrt thousands of times a second.
         double offset = player.predictedVelocity.vector.distance(player.actualMovement);
+        if (wasChecked && offset < 1e-6 && !player.inVehicle() && !player.isGliding && !player.wasGliding
+                && !player.isFlying && !player.wasFlying && !player.packetStateData.tryingToRiptide
+                && !player.isSwimming && !player.wasTouchingWater && !player.wasTouchingLava && !player.isClimbing
+                && !update.isTeleport() && !player.getSetbackTeleportUtil().blockOffsets) {
+            verifiedMove = update;
+        }
         offset = player.uncertaintyHandler.reduceOffset(offset);
 
         if (player.packetStateData.tryingToRiptide != clientClaimsRiptide) {

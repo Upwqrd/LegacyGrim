@@ -4,7 +4,6 @@ import ac.grim.grimac.GrimAPI;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.math.Vector3dm;
 import ac.grim.grimac.utils.nmsutil.Collisions;
-import ac.grim.grimac.predictionengine.predictions.FastWebAllowance;
 import ac.grim.grimac.platform.api.Platform;
 import ac.grim.grimac.platform.api.scheduler.TaskHandle;
 import ac.grim.grimac.platform.bukkit.entity.BukkitGrimEntity;
@@ -185,29 +184,36 @@ public final class BlockPhaseProtection implements Listener {
     public void onWebFailure(PlayerFailMoveEvent event) {
         if (event.getFailReason() != PlayerFailMoveEvent.FailReason.MOVED_WRONGLY) return;
         var grim = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getPlayer().getUniqueId());
-        if (grim == null || grim.disableGrim || grim.noSetbackPermission
+        if (event.getPlayer().isGliding() || grim == null || grim.disableGrim || grim.noSetbackPermission
                 || grim.getSetbackTeleportUtil().shouldBlockMovement()) return;
         var from = event.getFrom();
         var to = event.getTo();
         if (from.getWorld() == null || !from.getWorld().equals(to.getWorld())) return;
+        var verified = grim.movementCheckRunner.getVerifiedMove();
+        if (verified == null || !matches(from, verified.getFrom()) || !matches(to, verified.getTo())) return;
         var movement = new Vector3dm(to.getX() - from.getX(), to.getY() - from.getY(), to.getZ() - from.getZ());
         if (!Double.isFinite(movement.lengthSquared())
-                || Math.hypot(movement.getX(), movement.getZ()) > FastWebAllowance.HORIZONTAL_LIMIT + 1e-6
+                || Math.hypot(movement.getX(), movement.getZ()) > 1.0
                 || Math.abs(movement.getY()) > 1) return;
         double half = event.getPlayer().getWidth() / 2;
         var body = new SimpleCollisionBox(from.getX() - half, from.getY(), from.getZ() - half,
                 from.getX() + half, from.getY() + event.getPlayer().getHeight(), from.getZ() + half);
+        var destination = body.copy().offset(movement.getX(), movement.getY(), movement.getZ());
         var swept = body.copy().expandToCoordinate(movement.getX(), movement.getY(), movement.getZ());
         var boxes = new ArrayList<SimpleCollisionBox>();
         boolean web = false;
         for (int x = (int) Math.floor(swept.minX); x <= Math.floor(swept.maxX); x++)
-            for (int y = (int) Math.floor(swept.minY) - 1; y <= Math.floor(swept.maxY); y++)
+            for (int y = Math.max(from.getWorld().getMinHeight(), (int) Math.floor(swept.minY) - 1);
+                 y <= Math.min(from.getWorld().getMaxHeight() - 1, Math.floor(swept.maxY)); y++)
                 for (int z = (int) Math.floor(swept.minZ); z <= Math.floor(swept.maxZ); z++) {
                     if (!from.getWorld().isChunkLoaded(x >> 4, z >> 4)
                             || GrimAPI.INSTANCE.getPlatform() == Platform.FOLIA
                             && !Bukkit.isOwnedByCurrentRegion(from.getWorld(), x >> 4, z >> 4)) return;
                     var block = from.getWorld().getBlockAt(x, y, z);
-                    web |= block.getType() == Material.COBWEB && new SimpleCollisionBox(x, y, z).isIntersected(body);
+                    if (block.getType() == Material.COBWEB) {
+                        var webBox = new SimpleCollisionBox(x, y, z);
+                        web |= webBox.isIntersected(body) || webBox.isIntersected(destination);
+                    }
                     for (var box : block.getCollisionShape().getBoundingBoxes())
                         boxes.add(new SimpleCollisionBox(box.getMinX() + x, box.getMinY() + y, box.getMinZ() + z,
                                 box.getMaxX() + x, box.getMaxY() + y, box.getMaxZ() + z));
@@ -219,5 +225,11 @@ public final class BlockPhaseProtection implements Listener {
             event.setAllowed(true);
             event.setLogWarning(false);
         }
+    }
+
+    private static boolean matches(Location location, com.github.retrooper.packetevents.util.Vector3d position) {
+        return Math.abs(location.getX() - position.x) < 1e-6
+                && Math.abs(location.getY() - position.y) < 1e-6
+                && Math.abs(location.getZ() - position.z) < 1e-6;
     }
 }
