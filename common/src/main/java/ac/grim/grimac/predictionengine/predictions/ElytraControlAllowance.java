@@ -39,7 +39,8 @@ public final class ElytraControlAllowance {
     }
 
     public void addCandidates(GrimPlayer p, List<VectorData> candidates) {
-        if (!limits.enabled || !p.isGliding || p.inVehicle() || p.isFlying || p.wasTouchingWater || p.wasTouchingLava) {
+        if (!limits.enabled || !p.isGliding || p.inVehicle() || p.isFlying || p.wasTouchingWater || p.wasTouchingLava
+                || StuckSpeed.isCobweb(p.stuckSpeedMultiplier)) {
             stoppingVelocity = null;
             stoppingTicks = 0;
             return;

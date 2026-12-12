@@ -15,7 +15,7 @@ A GrimAC fork for **Folia 26.3** with support for additional movement, mining, b
 | **Step / ReverseStep** | Step up or down **1 block** by default; `step-height` can be set from 0 to 2 blocks. ReverseStep is disabled in cobwebs. |
 | **ElytraFly Control** | Defaults to **100 km/h horizontally**, **10 km/h vertically**, and a maximum rise of **10 blocks above the start of the current flight**. Speed limits are configurable in `elytra-control`. |
 | **Scaffold Tower Plain** | Vertical ascent by placing blocks underneath the player is allowed. |
-| **FastWeb** | |
+| **FastWeb** | Allows up to **60%** of pre-web horizontal movement. Once web slowdown is active, the FastWeb allowance is capped at **10.34 km/h** vertically at 20 TPS. Disabled during elytra gliding and on the first tick after gliding. |
 | **NoSlow** | Movement and sprinting without item-use slowdown. |
 | **Velocity** | Cancelling hit and explosion knockback is allowed. |
 
