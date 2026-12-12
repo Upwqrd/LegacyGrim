@@ -74,7 +74,7 @@ See [README-FORK.md](README-FORK.md) for detailed rules and build commands.
 
 The main LegacyGrim branches do not include a built-in Multitask implementation. Three options are available:
 
-- **Plugin reflection:** use the [folia-1.21.11-multitask](https://github.com/Upwqrd/LegacyGrim/tree/folia-1.21.11-multitask) or [folia-26.3-multitask](https://github.com/Upwqrd/LegacyGrim/tree/folia-26.3-multitask) branch. Set `FoodMultitask: true` in the plugin configuration and restart the server.
+- **Plugin reflection:** use the [1.21.11-multitask](https://github.com/Upwqrd/LegacyGrim/tree/1.21.11-multitask) or [26.3-multitask](https://github.com/Upwqrd/LegacyGrim/tree/26.3-multitask) branch. Set `FoodMultitask: true` in the plugin configuration and restart the server.
 - **Server fork:** use [Paper-multitask](https://github.com/Upwqrd/Paper-multitask), [Folia-multitask](https://github.com/Upwqrd/Folia-multitask), or [Canvas-multitask](https://github.com/Upwqrd/Canvas-multitask). Choose the `<version>-multitask` branch matching your server.
 - **Java agent:** use [MultitaskAgent](https://github.com/Upwqrd/MultitaskAgent). Add `-javaagent:multitask-agent.jar` before `-jar` in the startup command and restart the server.
 

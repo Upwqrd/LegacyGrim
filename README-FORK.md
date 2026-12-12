@@ -1,7 +1,7 @@
 # LegacyGrim
 
-Target platform: **Folia 1.21.11**. Fork branch: [folia-1.21.11-audited](https://github.com/Upwqrd/LegacyGrim/tree/folia-1.21.11-audited).
-[All changes relative to upstream Grim](https://github.com/GrimAnticheat/Grim/compare/8baa16f2b55d188eea81436aaa484d19b61085cd...Upwqrd:LegacyGrim:folia-1.21.11-audited).
+Target platform: **Folia 1.21.11**. Fork branch: [1.21.11](https://github.com/Upwqrd/LegacyGrim/tree/1.21.11).
+[All changes relative to upstream Grim](https://github.com/GrimAnticheat/Grim/compare/8baa16f2b55d188eea81436aaa484d19b61085cd...Upwqrd:LegacyGrim:1.21.11).
 
 | Patch | Rule |
 |---|---|
@@ -29,7 +29,7 @@ Settings: `step-height: 1.0` (0 disables additional stepping; maximum 2), `Pearl
 Multitask is maintained separately from the main branch. [Three implementation and installation options](README.md#multitask).
 
 ```powershell
-git clone --branch folia-1.21.11-audited https://github.com/Upwqrd/LegacyGrim.git
+git clone --branch 1.21.11 https://github.com/Upwqrd/LegacyGrim.git
 cd LegacyGrim
 .\gradlew.bat :common:build :bukkit:build -x spotlessApply -PbukkitOnly=true -PshadePE=true -Prelease=true --no-configuration-cache
 ```
