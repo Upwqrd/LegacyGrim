@@ -280,7 +280,7 @@ public class CompensatedWorld implements PacketWorld {
 
     public void updateBlock(int x, int y, int z, int combinedID) {
         Vector3i asVector = new Vector3i(x, y, z);
-        if (player.checkManager != null) {
+        if (!isCurrentlyPredicting && player.checkManager != null) {
             FastBreak fastBreak = player.checkManager.get(FastBreak.class);
             if (fastBreak != null) fastBreak.onBlockUpdate(asVector, combinedID);
         }
