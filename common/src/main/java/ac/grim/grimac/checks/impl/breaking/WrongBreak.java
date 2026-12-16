@@ -94,9 +94,10 @@ public class WrongBreak extends Check implements BlockBreakListener {
 
         if (blockBreak.action == DiggingAction.FINISHED_DIGGING) {
             final Vector3i pos = blockBreak.position;
+            boolean trackedHardBlock = player.checkManager.get(FastBreak.class).hasHardBlockProgress(blockBreak);
 
             // when a player looks away from the mined block, they send a cancel, and if they look at it again, they don't send another start. (thanks mojang!)
-            if (!pos.equals(lastCancelledBlock) && (!lastBlockWasInstantBreak || player.getClientVersion().isOlderThan(ClientVersion.V_1_14_4)
+            if (!trackedHardBlock && !pos.equals(lastCancelledBlock) && (!lastBlockWasInstantBreak || player.getClientVersion().isOlderThan(ClientVersion.V_1_14_4)
                     || blockBreak.block.getType() == StateTypes.COBWEB && !BlockBreakSpeed.couldInstantlyBreakBlock(player, StateTypes.COBWEB)) && !pos.equals(lastBlock)) {
                 var buf = V.write(verbose()).uint(VerboseCodecs.enumId(DiggingAction.FINISHED_DIGGING))
                         .bool(lastBlock != null)
