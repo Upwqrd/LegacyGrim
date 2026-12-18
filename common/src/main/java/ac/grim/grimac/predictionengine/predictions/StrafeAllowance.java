@@ -1,5 +1,6 @@
 package ac.grim.grimac.predictionengine.predictions;
 
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.data.VectorData;
 import ac.grim.grimac.utils.math.Vector3dm;
@@ -14,7 +15,7 @@ import java.util.List;
 
 public final class StrafeAllowance {
     private boolean previousHop, enabled, hopping, onIce, landed, grounded, creditEnabled;
-    private double previousSpeed, previousJumpSpeed, limit, iceSpeed;
+    private double webMultiplier, previousSpeed, previousJumpSpeed, limit, iceSpeed;
     private double speedCredit, profileLimit, burstCeiling, carryCeiling, creditCeiling;
 
     public void reset() {
@@ -23,7 +24,9 @@ public final class StrafeAllowance {
     }
 
     public void addCandidates(GrimPlayer player, List<VectorData> candidates, boolean normalMovement) {
-        enabled = normalMovement && !player.inVehicle() && !player.isFlying && !player.isGliding
+        LegacySettings settings = LegacySettings.get();
+        webMultiplier = settings.webMultiplier;
+        enabled = settings.strafe && normalMovement && !player.inVehicle() && !player.isFlying && !player.isGliding
                 && !player.wasFlying && !player.wasGliding && !player.isClimbing
                 && (!player.isSwimming || player.wasTouchingWater)
                 && (!player.isSneaking || StuckSpeed.isCobweb(player.stuckSpeedMultiplier))
@@ -36,7 +39,7 @@ public final class StrafeAllowance {
             reset();
             return;
         }
-        double base = 0.2873;
+        double base = settings.strafeBase;
         var speed = player.compensatedEntities.getPotionLevelForPlayer(PotionTypes.SPEED);
         var slowness = player.compensatedEntities.getPotionLevelForPlayer(PotionTypes.SLOWNESS);
         if (speed.isPresent()) base *= 1 + 0.2 * (speed.getAsInt() + 1);
@@ -65,7 +68,7 @@ public final class StrafeAllowance {
         grounded = creditEnabled && player.onGround && !Collisions.isEmpty(player, player.boundingBox.copy().offset(
                 player.actualMovement.getX(), player.actualMovement.getY() - 0.03, player.actualMovement.getZ()));
         if (creditEnabled) limit = Math.max(limit, Math.min(hopping ? carryCeiling : burstCeiling, limit + speedCredit));
-        boolean reverseStep = player.lastOnGround && !player.onGround && creditEnabled
+        boolean reverseStep = settings.reverseStep && player.lastOnGround && !player.onGround && creditEnabled
                 && player.getAllowedStepHeight() > 0 && player.actualMovement.getY() < 0;
         if (reverseStep) {
             var below = player.boundingBox.copy().offset(player.actualMovement.getX(), 0, player.actualMovement.getZ());
@@ -108,7 +111,7 @@ public final class StrafeAllowance {
                 || candidate.stuckSpeedMultiplier.getX() < 1 || candidate.stuckSpeedMultiplier.getZ() < 1 ? profileLimit : limit;
         double slowdown = Math.min(candidate.stuckSpeedMultiplier.getX(), candidate.stuckSpeedMultiplier.getZ());
         if (candidate.lastVector != null && candidate.lastVector.vectorType == VectorData.VectorType.FastWeb)
-            slowdown = FastWebAllowance.MOVEMENT_MULTIPLIER;
+            slowdown = webMultiplier;
         double cap = candidateLimit * Math.max(0, Math.min(1, slowdown));
         if (!candidate.isKnockback() && !candidate.isExplosion())
             cap = Math.max(cap, Math.hypot(physics.getX(), physics.getZ()));

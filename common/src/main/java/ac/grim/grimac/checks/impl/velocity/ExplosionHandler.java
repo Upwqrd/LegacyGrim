@@ -6,6 +6,7 @@ import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.type.PacketSendListener;
 import ac.grim.grimac.checks.type.PostPredictionListener;
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.PredictionComplete;
 import ac.grim.grimac.utils.data.VectorData;
@@ -262,6 +263,6 @@ public class ExplosionHandler extends Check implements PacketSendListener, PostP
 
     @Override
     public void onReload(@NotNull ConfigManager config) {
-        offsetToFlag = Double.POSITIVE_INFINITY;
+        offsetToFlag = LegacySettings.get().cancelExplosion ? Double.POSITIVE_INFINITY : config.getDoubleElse("Explosion.threshold", 0.00001);
     }
 }

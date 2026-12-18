@@ -4,6 +4,7 @@ import ac.grim.grimac.api.config.ConfigManager;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.type.PostPredictionListener;
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.PredictionComplete;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
@@ -53,6 +54,6 @@ public class NoSlow extends Check implements PostPredictionListener {
 
     @Override
     public void onReload(@NotNull ConfigManager config) {
-        offsetToFlag = Double.POSITIVE_INFINITY;
+        offsetToFlag = LegacySettings.get().noSlow ? Double.POSITIVE_INFINITY : config.getDoubleElse("NoSlow.threshold", 0.001);
     }
 }

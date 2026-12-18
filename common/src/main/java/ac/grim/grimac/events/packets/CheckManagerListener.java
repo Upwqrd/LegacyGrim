@@ -1,14 +1,15 @@
 package ac.grim.grimac.events.packets;
 
 import ac.grim.grimac.GrimAPI;
-import ac.grim.grimac.checks.impl.breaking.FastBreak;
 import ac.grim.grimac.checks.impl.badpackets.BadPacketsB;
+import ac.grim.grimac.checks.impl.breaking.FastBreak;
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.*;
 import ac.grim.grimac.utils.blockplace.BlockPlaceResult;
 import ac.grim.grimac.utils.blockplace.ConsumesBlockPlace;
-import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.change.BlockModification;
+import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.data.*;
 import ac.grim.grimac.utils.inventory.Inventory;
 import ac.grim.grimac.utils.latency.CompensatedWorld;
@@ -658,6 +659,8 @@ public class CheckManagerListener extends PacketListenerAbstract {
         }
         boolean rise = player.packetStateData.packetCriticalRise;
         player.packetStateData.packetCriticalRise = false;
+        LegacySettings settings = LegacySettings.get();
+        if (settings.criticalRate == 0) return false;
         if (!flying.hasPositionChanged() || flying.hasRotationChanged() || flying.isOnGround()
                 || player.packetStateData.lastPacketWasTeleport || !player.onGround || !player.hasGravity
                 || player.inVehicle() || player.isFlying || player.isGliding || player.isClimbing || player.isSwimming
@@ -667,12 +670,17 @@ public class CheckManagerListener extends PacketListenerAbstract {
                 || player.getSetbackTeleportUtil().shouldBlockMovement()) return false;
         Vector3d position = flying.getLocation().getPosition();
         if (position.getX() != player.x || position.getZ() != player.z) return false;
-        if (rise && position.getY() == player.y) return true;
+        if (rise && position.getY() == player.y) {
+            if (settings.criticalOnlyStanding && player.packetStateData.knownInput.moving()) player.packetStateData.packetCriticalDenied = true;
+            return true;
+        }
         if (rise || !(position.getY() >= player.y + 0.0625 && position.getY() <= player.y + 0.0626)
                 || Collisions.isEmpty(player, new SimpleCollisionBox(player.boundingBox.minX, player.y - 1.0E-5, player.boundingBox.minZ,
                 player.boundingBox.maxX, player.y, player.boundingBox.maxZ))
                 || !Collisions.isEmpty(player, player.boundingBox.copy().expandToCoordinate(0, 0.0626, 0).expand(-Collisions.COLLISION_EPSILON))) return false;
-        player.packetStateData.packetCriticalDenied = !player.packetStateData.allowPacketCritical(System.nanoTime());
+        boolean moved = player.packetStateData.didLastMovementIncludePosition && (player.x != player.lastX || player.z != player.lastZ);
+        player.packetStateData.packetCriticalDenied = (settings.criticalOnlyStanding && (moved || player.packetStateData.knownInput.moving()))
+                || !player.packetStateData.allowPacketCritical(System.nanoTime(), settings.criticalRate, settings.criticalBurst);
         player.packetStateData.packetCriticalRise = true;
         return true;
     }

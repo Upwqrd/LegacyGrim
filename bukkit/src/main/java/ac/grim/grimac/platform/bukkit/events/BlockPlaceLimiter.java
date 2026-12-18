@@ -1,6 +1,6 @@
 package ac.grim.grimac.platform.bukkit.events;
 
-import ac.grim.grimac.GrimAPI;
+import ac.grim.grimac.manager.config.LegacySettings;
 import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
 import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
@@ -36,7 +36,7 @@ public final class BlockPlaceLimiter implements Listener {
     public void onPlace(BlockPlaceEvent event) {
         var itemType = ItemTypes.getByName(event.getItemInHand().getType().getKey().toString());
         if (itemType != null && itemType.getPlacedType() == null) return;
-        int limit = GrimAPI.INSTANCE.getConfigManager().getConfig().getIntElse("BlockPlaceLimit", 2);
+        int limit = LegacySettings.get().blockLimit;
         if (limit <= 0) return;
         Budget budget = budgets.computeIfAbsent(event.getPlayer().getUniqueId(), id -> new Budget());
         synchronized (budget) {

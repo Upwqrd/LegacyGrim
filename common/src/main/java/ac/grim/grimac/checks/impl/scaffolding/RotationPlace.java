@@ -5,6 +5,7 @@ import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.type.BlockPlaceCheck;
 import ac.grim.grimac.checks.type.BlockPlaceListener;
 import ac.grim.grimac.checks.type.PostFlyingBlockPlaceListener;
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.BlockPlace;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
@@ -37,7 +38,7 @@ public class RotationPlace extends BlockPlaceCheck implements BlockPlaceListener
 
     @Override
     public void onBlockPlace(final BlockPlace place) {
-        if (place.itemStack.getType() == ItemTypes.END_CRYSTAL) return;
+        if (LegacySettings.get().crystalPlaceNoRotate && place.itemStack.getType() == ItemTypes.END_CRYSTAL) return;
         if (place.material == StateTypes.SCAFFOLDING) return;
         if (!player.cameraEntity.isSelf())
             return; // you don't send flying packets when spectating entities
@@ -54,7 +55,7 @@ public class RotationPlace extends BlockPlaceCheck implements BlockPlaceListener
     // Use post flying because it has the correct rotation, and can't false easily.
     @Override
     public void onPostFlyingBlockPlace(BlockPlace place) {
-        if (place.itemStack.getType() == ItemTypes.END_CRYSTAL) return;
+        if (LegacySettings.get().crystalPlaceNoRotate && place.itemStack.getType() == ItemTypes.END_CRYSTAL) return;
         if (place.material == StateTypes.SCAFFOLDING) return;
         if (!player.cameraEntity.isSelf())
             return; // you don't send flying packets when spectating entities

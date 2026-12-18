@@ -474,7 +474,7 @@ public class GrimPlayer implements GrimUser {
         baseTickAddition.add(vector);
     }
 
-    @Getter private float allowedStepHeight = 1.0F;
+    @Getter private float allowedStepHeight = 2.0F;
 
     public float getMaxUpStep() {
         final PacketEntitySelf self = compensatedEntities.self;
@@ -994,8 +994,8 @@ public class GrimPlayer implements GrimUser {
         updatePermissions();
         featureManager.onReload(config);
         elytraControl.reload(config);
-        double stepHeight = config.getDoubleElse("step-height", 1.0);
-        allowedStepHeight = (float) (Double.isFinite(stepHeight) ? GrimMath.clamp(stepHeight, 0, 2) : 1.0);
+        double stepHeight = config.getDoubleElse("legacygrim.step-height", config.getDoubleElse("step-height", 2.0));
+        allowedStepHeight = (float) (Double.isFinite(stepHeight) ? GrimMath.clamp(stepHeight, 0, 2) : 2.0);
         debugPacketCancel = config.getBooleanElse("debug-packet-cancel", false);
         spamThreshold = config.getIntElse("packet-spam-threshold", 100);
         maxTransactionTime = GrimMath.clamp(config.getIntElse("max-transaction-time", 60), 1, 180);
@@ -1025,10 +1025,10 @@ public class GrimPlayer implements GrimUser {
             }
         }
 
-        resetItemUsageOnAttack = config.getBooleanElse("reset-item-usage-on-attack", true);
-        resetItemUsageOnItemUpdate = config.getBooleanElse("reset-item-usage-on-item-update", true);
-        resetItemUsageOnSlotChange = config.getBooleanElse("reset-item-usage-on-slot-change", true);
-        resetItemUsageOnItemUse = config.getBooleanElse("reset-item-usage-on-item-use", true);
+        resetItemUsageOnAttack = config.getBooleanElse("reset-item-usage-on-attack", false);
+        resetItemUsageOnItemUpdate = config.getBooleanElse("reset-item-usage-on-item-update", false);
+        resetItemUsageOnSlotChange = config.getBooleanElse("reset-item-usage-on-slot-change", false);
+        resetItemUsageOnItemUse = config.getBooleanElse("reset-item-usage-on-item-use", false);
         // reload all checks
         checkManager.reload();
         // reload punishment manager

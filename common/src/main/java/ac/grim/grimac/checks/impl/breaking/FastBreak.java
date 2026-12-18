@@ -6,6 +6,7 @@ import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.impl.verbose.VerboseCodecs;
 import ac.grim.grimac.checks.type.BlockBreakListener;
 import ac.grim.grimac.checks.type.PreViaPacketReceiveListener;
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.BlockBreak;
 import ac.grim.grimac.utils.math.GrimMath;
@@ -92,13 +93,18 @@ public class FastBreak extends Check implements BlockBreakListener, PreViaPacket
         startBreak = lastFinishBreak = 0;
     }
 
-    private static boolean allowsRebreak(StateType type) {
+    private static boolean softerThanObsidian(StateType type) {
         return type.getHardness() >= 0 && type.getHardness() < StateTypes.OBSIDIAN.getHardness();
+    }
+
+    private static boolean allowsRebreak(StateType type) {
+        LegacySettings settings = LegacySettings.get();
+        return settings.instantRebreak && softerThanObsidian(type) && type.getHardness() < settings.rebreakHardness;
     }
 
     private StateType rebreakType(BlockBreak blockBreak) {
         StateType predicted = blockBreak.block.getType();
-        if (!allowsRebreak(predicted)) return predicted;
+        if (!softerThanObsidian(predicted)) return predicted;
         StateType server = player.compensatedWorld.getServerBlock(blockBreak.position).getType();
         if (!server.isAir()) return server;
         return predicted.isAir() && isRebreak(blockBreak) ? rebreakBlock : predicted;
@@ -110,6 +116,8 @@ public class FastBreak extends Check implements BlockBreakListener, PreViaPacket
     }
 
     public boolean isInvalidRebreak(BlockBreak blockBreak) {
+        if (player.gamemode != GameMode.CREATIVE && finishedBreak && isRebreak(blockBreak))
+            return !allowsRebreak(rebreakType(blockBreak));
         return requiresHardBlockProgress(blockBreak) && !hasHardBlockProgress(blockBreak);
     }
 
@@ -127,7 +135,7 @@ public class FastBreak extends Check implements BlockBreakListener, PreViaPacket
             WrappedBlockState miningBlock = server.isAir() ? blockBreak.block : serverBlock;
             if (miningBlock.getType().getHardness() >= StateTypes.OBSIDIAN.getHardness() && player.gamemode != GameMode.CREATIVE) {
                 if (primaryHardBlock != null && !primaryHardBlock.position.equals(blockBreak.position))
-                    secondaryHardBlock = primaryHardBlock;
+                    secondaryHardBlock = LegacySettings.get().speedMine ? primaryHardBlock : null;
                 primaryHardBlock = new HardBlockProgress(blockBreak.position, miningBlock);
             }
         } else if (blockBreak.action == DiggingAction.FINISHED_DIGGING) {
@@ -151,12 +159,12 @@ public class FastBreak extends Check implements BlockBreakListener, PreViaPacket
     private boolean requiresHardBlockProgress(BlockBreak blockBreak) {
         if (blockBreak.action != DiggingAction.FINISHED_DIGGING || player.gamemode == GameMode.CREATIVE) return false;
         StateType type = rebreakType(blockBreak);
-        return !type.isAir() && !allowsRebreak(type);
+        return !type.isAir() && !softerThanObsidian(type);
     }
 
     boolean hasHardBlockProgress(BlockBreak blockBreak) {
         HardBlockProgress progress = hardBlockAt(blockBreak.position);
-        return progress != null
+        return progress != null && (progress == primaryHardBlock || LegacySettings.get().speedMine)
                 && progress.blockId == player.compensatedWorld.getServerBlock(blockBreak.position).getGlobalId()
                 && (blockBreak.block.getType().isAir() || progress.blockId == blockBreak.block.getGlobalId());
     }
@@ -178,7 +186,7 @@ public class FastBreak extends Check implements BlockBreakListener, PreViaPacket
         if (!hasHardBlockProgress(blockBreak)) return;
         HardBlockProgress progress = hardBlockAt(blockBreak.position);
         WrappedBlockState server = player.compensatedWorld.getServerBlock(blockBreak.position);
-        progress.updateDamage(server);
+        if (LegacySettings.get().speedMine) progress.updateDamage(server);
         long elapsed = System.currentTimeMillis() - progress.startedAt;
         // Only compensate for jitter observed on the acknowledged transaction clock.
         long transactionElapsed = TimeUnit.NANOSECONDS.toMillis(player.getPlayerClockAtLeast() - progress.transactionClock);
@@ -242,7 +250,7 @@ public class FastBreak extends Check implements BlockBreakListener, PreViaPacket
         }
 
         if (blockBreak.action == DiggingAction.FINISHED_DIGGING && targetBlockPosition != null) {
-            if (blockBreak.position.equals(targetBlockPosition)) {
+            if (LegacySettings.get().speedMine && blockBreak.position.equals(targetBlockPosition)) {
                 maximumBlockDamage = Math.max(maximumBlockDamage, BlockBreakSpeed.getBlockDamage(player,
                         player.inventory.getHeldItem(), rebreakType(blockBreak)));
             }
