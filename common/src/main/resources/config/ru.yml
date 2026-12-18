@@ -198,10 +198,10 @@ experimental-checks: false
 # Совместное использование одинаковых секций чанков между игроками для экономии памяти (копирование при записи).
 experimental-chunk-sharing: false
 
-reset-item-usage-on-item-update: true
-reset-item-usage-on-attack: true
-reset-item-usage-on-slot-change: true
-reset-item-usage-on-item-use: true
+reset-item-usage-on-item-update: false
+reset-item-usage-on-attack: false
+reset-item-usage-on-slot-change: false
+reset-item-usage-on-item-use: false
 
 # Грим иногда отменяет незаконные пакеты, например, с таймером, после X пакетов в секунду отмененных, когда следует
 # нам просто кикнуть игрока? Это необходимо, так как некоторые ограничители пакетов не учитывают пакеты, отмененные Гримом.
@@ -238,22 +238,75 @@ max-ping-firework-boost: 1000
 update-permission-ticks: -1
 
 config-flavor: V2
-config-version: 13
+config-version: 15
 
-AllowCrystalSilentSwap: false
-# Установок блоков на игрока за серверный тик; 0 отключает этот лимит.
-BlockPlaceLimit: 2
+legacygrim:
+    # 0–2 блока. При 0 остаётся ванильный шаг.
+    step-height: 2.0
+    # Нужны Strafe и step-height выше нуля.
+    reverse-step: true
+    strafe:
+        enabled: true
+        # Блоков за тик до учёта эффектов.
+        base-speed: 0.2873
+        water: true
+        lava: true
+    entity-speed:
+        enabled: true
+        max-kmh: 60.0
+    fast-web:
+        enabled: true
+        # Доля движения до паутины от 0 до 1. В полёте на элитрах не действует.
+        movement-multiplier: 0.6
+        # 0 отключает дополнительное движение по вертикали.
+        vertical-speed-kmh: 10.34
+    elytra-control:
+        enabled: true
+        horizontal-speed-kmh: 100.0
+        # 0 отключает дополнительное движение по вертикали.
+        vertical-speed-kmh: 10.0
+        # При -1 нет лимита подъёма.
+        max-rise-blocks: 10.0
+    # Задержка после надевания элитр от 0 до 100 тиков. 0 отключает её.
+    glide-equip-delay-ticks: 2
+    scaffold-tower: true
+    no-slow: true
+    # true разрешает отменять соответствующую силу.
+    velocity:
+        knockback: true
+        explosion: true
+        fluid-push: true
 
-step-height: 1.0
+    allow-attacks-without-rotation: true
+    block-swap-tick-attacks: true
+    # Пар пакетов в секунду и стартовый запас пар. Оба значения от 1 до 100.
+    packet-criticals:
+        enabled: true
+        only-standing: true
+        pairs-per-second: 20
+        burst: 4
+    allow-crystal-attacks-without-rotation: true
+    allow-crystal-placement-without-rotation: true
+    # Увеличивает дальность удара по кристаллу до указанного числа блоков (0–10). При 0 остаётся обычная дальность.
+    crystal-reach: 4.5
+    # Установка в тик смены слота.
+    AllowCrystalSilentSwap: true
+    # Установок в секунду на обе руки. 0 отключает этот лимит.
+    CrystalPlaceLimit: 10
+    # Дополнительный лимит основной руки на секунду после свапа. 0 отключает его.
+    CrystalSilentSwapPlaceLimit: 7
 
-PearlPhasePrevention: true
-PushOutOfBlocks: true
-CrystalPlaceLimit: 6
-
-# Допуск ElytraFly Control; обычная физика ракет и пикирования сохраняется.
-# Скорости в км/ч при 20 тиках/с (72 км/ч = 1 блок/тик); диагональ имеет общий лимит X/Z.
-elytra-control:
-    enabled: true
-    horizontal-speed-kmh: 100.0
-    vertical-speed-kmh: 10.0 # Вверх и вниз; 0 разрешает только горизонтальный Control.
-    max-rise-blocks: 10.0 # От начала полёта/телепорта; -1 = без лимита. Ваниль может летать выше.
+    # Установок на игрока за тик. 0 отключает лимит.
+    BlockPlaceLimit: 3
+    # Включает позднюю смену инструмента и вторую цель. Повторная добыча настраивается отдельно.
+    speed-mine:
+        enabled: true
+        instant-rebreak: true
+        # Строго ниже порога, максимум 50. Обсидиан всегда требует нового цикла.
+        hardness-below: 50.0
+    PearlPhasePrevention: true
+    PushOutOfBlocks: true
+    # Высота поиска свободного места в блоках от 1 до 16.
+    push-out-height: 3
+    # Запрет взаимодействий внутри полного блока. Еду можно использовать.
+    block-embedded-actions: true

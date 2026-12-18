@@ -54,7 +54,7 @@ public final class GrimConfigSpecs {
      * adds the key, and auto-lift preserves an existing user value if present.
      */
     public static @NotNull ConfigUpdater.Spec mainConfig() {
-        return ConfigUpdater.Spec.builder("/config/", 13, ConfigUpdater.ConfigFlavor.V2)
+        return ConfigUpdater.Spec.builder("/config/", 15, ConfigUpdater.ConfigFlavor.V2)
                 .migration(10, ctx -> {
                     String typeRaw = ctx.input().getString("history.database.type");
                     String type = typeRaw == null ? null : typeRaw.trim().toUpperCase(Locale.ROOT);
@@ -94,6 +94,19 @@ public final class GrimConfigSpecs {
                         if (db != null) ctx.otherFile(target).put(backendId + ".database", db);
                         if (user != null) ctx.otherFile(target).put(backendId + ".user", user);
                         if (pass != null) ctx.otherFile(target).put(backendId + ".password", pass);
+                    }
+                })
+                .migration(15, ctx -> {
+                    for (String key : new String[]{"AllowCrystalSilentSwap", "CrystalPlaceLimit", "CrystalSilentSwapPlaceLimit",
+                            "BlockPlaceLimit", "step-height", "PearlPhasePrevention", "PushOutOfBlocks", "FoodMultitask",
+                            "elytra-control.enabled", "elytra-control.horizontal-speed-kmh",
+                            "elytra-control.vertical-speed-kmh", "elytra-control.max-rise-blocks"}) {
+                        String path = "legacygrim." + key;
+                        if (!ctx.output().has(path) || ctx.input().has(path)) continue;
+                        Object value = ctx.input().get(key);
+                        if (value == null && key.equals("CrystalSilentSwapPlaceLimit"))
+                            value = ctx.input().get("CrystalSwapPlaceLimit");
+                        if (value instanceof Boolean || value instanceof Number) ctx.output().put(path, value);
                     }
                 })
                 .build();

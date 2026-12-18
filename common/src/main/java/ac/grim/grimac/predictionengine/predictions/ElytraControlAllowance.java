@@ -14,14 +14,14 @@ public final class ElytraControlAllowance {
     private double startY = Double.NaN;
 
     public void reload(ConfigManager config) {
-        limits = new Limits(config.getBooleanElse("elytra-control.enabled", true),
+        limits = new Limits(config.getBooleanElse("legacygrim.elytra-control.enabled", config.getBooleanElse("elytra-control.enabled", true)),
                 setting(config, "horizontal-speed-kmh", 100, 0) / 72,
                 setting(config, "vertical-speed-kmh", 10, 0) / 72,
                 setting(config, "max-rise-blocks", 10, -1));
     }
 
     private static double setting(ConfigManager config, String key, double fallback, double minimum) {
-        double value = config.getDoubleElse("elytra-control." + key, fallback);
+        double value = config.getDoubleElse("legacygrim.elytra-control." + key, config.getDoubleElse("elytra-control." + key, fallback));
         return Double.isFinite(value) && (value >= 0 || value == minimum) ? value : fallback;
     }
 

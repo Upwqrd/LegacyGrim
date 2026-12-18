@@ -1,5 +1,6 @@
 package ac.grim.grimac.predictionengine.predictions.rideable;
 
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.data.IndexedVector3d;
 import ac.grim.grimac.utils.data.VectorData;
@@ -19,8 +20,6 @@ import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
 import java.util.List;
 
 public final class EntitySpeedAllowance {
-    public static final double MAX_BLOCKS_PER_TICK = 60.0 / 72.0;
-
     private EntitySpeedAllowance() {
     }
 
@@ -33,6 +32,7 @@ public final class EntitySpeedAllowance {
     }
 
     public static void addCandidates(GrimPlayer player, List<VectorData> candidates) {
+        if (LegacySettings.get().entitySpeed == 0) return;
         PacketEntity riding = player.compensatedEntities.self.getRiding();
         if (riding == null || riding.isDead || !supports(riding.getType())
                 || !canControl(player, riding)
@@ -75,7 +75,7 @@ public final class EntitySpeedAllowance {
     }
 
     public static Vector3dm horizontalMovement(Vector3dm physics, Vector3dm requested, IndexedVector3d stuck) {
-        double limit = MAX_BLOCKS_PER_TICK * Math.max(0, Math.min(1, Math.min(stuck.getX(), stuck.getZ())));
+        double limit = LegacySettings.get().entitySpeed * Math.max(0, Math.min(1, Math.min(stuck.getX(), stuck.getZ())));
         if (!finite(physics) || !finite(requested) || !Double.isFinite(limit)) {
             return physics.clone();
         }

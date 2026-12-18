@@ -1,5 +1,6 @@
 package ac.grim.grimac.platform.bukkit.events;
 
+import ac.grim.grimac.manager.config.LegacySettings;
 import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -33,7 +34,7 @@ public final class GlideSwapGuard implements Listener {
     }
 
     public void initialize(Player player) {
-        if (hasElytra(player)) equippedSince.put(player.getUniqueId(), Bukkit.getCurrentTick() - 2);
+        if (hasElytra(player)) equippedSince.put(player.getUniqueId(), Bukkit.getCurrentTick() - LegacySettings.get().glideDelay);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -64,10 +65,11 @@ public final class GlideSwapGuard implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onGlide(EntityToggleGlideEvent event) {
-        if (!event.isGliding() || !(event.getEntity() instanceof Player player) || !hasElytra(player)) return;
+        int delay = LegacySettings.get().glideDelay;
+        if (delay == 0 || !event.isGliding() || !(event.getEntity() instanceof Player player) || !hasElytra(player)) return;
         int tick = Bukkit.getCurrentTick();
         Integer since = equippedSince.get(player.getUniqueId());
-        if (since == null || tick - since >= 0 && tick - since < 2) {
+        if (since == null || tick - since >= 0 && tick - since < delay) {
             event.setCancelled(true);
         }
     }

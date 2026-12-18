@@ -12,19 +12,19 @@ Target platform: **Folia 1.21.11**. Fork branch: [1.21.11](https://github.com/Up
 | NoSlow | Movement and sprinting without item-use slowdown are allowed. |
 | ElytraFly Control | Allows controlled flight: defaults to 100 km/h horizontally, 10 km/h vertically, and a rise of up to 10 blocks above the flight start. Configurable in `elytra-control`. |
 | Scaffold Tower Plain | Allows Plain with block support and compensation for one pending block confirmation. Fast ×2 receives no Timer exemptions. |
-| Step / ReverseStep | Additional stepping up and down is controlled by step-height: 1 block by default, up to 2. |
+| Step / ReverseStep | Additional stepping up and down is controlled by step-height, defaulting to 2 blocks. |
 | Pearls / push out | Close-range throws into solid walls or ceilings are blocked based on the flight direction. Players inside a solid block are moved upward at the same X/Z, by up to 3 blocks. |
 | Actions inside blocks | When the player body intersects a full solid block, right-clicking, item use, block and crystal placement, entity interaction, and projectile launches are blocked. All food can be eaten with either hand. Water/lava, falling blocks, and partial block shapes are excluded. |
 | InstantRebreak / Silent mining | Rebreaking is allowed for `0 <= hardness < obsidianHardness`. Obsidian and harder blocks require a fresh mining cycle. Ender chests are allowed. |
-| Packet Criticals | A stationary packet pair: raise Y by `0.0625…0.0626`, then return exactly; X/Z remain unchanged. |
-| Placement limit | **2 accepted block placements per player per server tick**. Both hands and AirPlace share one budget; a door or bed counts as one placement. |
-| Crystal swap and placement rate | The crystal must be in the hand used by the server. Main-hand placement is blocked during a held-slot change tick and allowed starting on the next server tick. `CrystalPlaceLimit: 6` allows an evenly spaced 6 CPS per player across both hands; 0 disables the limit. |
+| Packet Criticals | With `only-standing` enabled (default), movement input, jumping or horizontal motion blocks the pair. Turning in place is allowed. Raise Y by `0.0625…0.0626`, then return exactly; X/Z remain unchanged. |
+| Placement limit | **3 accepted block placements per player per server tick**. Both hands and AirPlace share one budget; a door or bed counts as one placement. |
+| Crystal swap and placement rate | The crystal must be in the hand used by the server. Same-tick placement is enabled by default. The shared limit is 10 CPS across both hands. The main hand is limited to 7 CPS for one second after a swap. |
 | Crystals without Rotate | Placement and attacks do not require aiming; attacks are allowed within 4.5 blocks from the eyes to the nearest point on the hitbox. |
 | FastWeb / WrongBreak | STOP does not create predicted air in creative mode. In survival, a cobweb that cannot be broken instantly does not receive an exemption merely because another block was previously broken instantly. |
 | SilentSwap | Attacks are cancelled during a held-slot change tick and allowed starting on the next server tick. |
 | FakeFly | The elytra → start flying → chestplate cycle is restricted. Control requires flight-capable equipment during movement prediction. |
 
-Settings: `step-height: 1.0` (0 disables additional stepping; maximum 2), `PearlPhasePrevention: true`, `PushOutOfBlocks: true`, `CrystalPlaceLimit: 6` (0 disables the limit). Crystals use a 166.7 ms interval adjusted for server ticks, with no burst accumulation; cancelled placements refund the interval. Criticals: 20 pairs/s, with a reserve of 4 pairs. NoSlow/Knockback/Explosion thresholds are fixed in code; SprintC is excluded.
+See [fork settings](README.md#fork-settings) for defaults, migration and reload instructions.
 
 Multitask is maintained separately from the main branch. [Three implementation and installation options](README.md#multitask).
 

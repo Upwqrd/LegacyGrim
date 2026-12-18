@@ -3,6 +3,7 @@ package ac.grim.grimac.checks.impl.sprint;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.type.PostPredictionListener;
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.PredictionComplete;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
@@ -18,11 +19,15 @@ public class SprintC extends Check implements PostPredictionListener {
 
     @Override
     public boolean isApplicable() {
-        return false;
+        return player.getClientVersion().isOlderThan(ClientVersion.V_1_14_2) || player.getClientVersion() == ClientVersion.V_1_21_4;
     }
 
     @Override
     public void onPredictionComplete(final PredictionComplete predictionComplete) {
+        if (LegacySettings.get().noSlow) {
+            flaggedLastTick = false;
+            return;
+        }
         if (player.packetStateData.isSlowedByUsingItem()) {
             if (!player.wasTouchingWater || player.getClientVersion().isOlderThan(ClientVersion.V_1_13)) {
                 flaggedLastTick = false;
