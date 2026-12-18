@@ -44,7 +44,8 @@ public final class FoodMultitask implements Listener {
     private final Set<Channel> channels = ConcurrentHashMap.newKeySet();
 
     public static void start(JavaPlugin plugin) {
-        if (!GrimAPI.INSTANCE.getConfigManager().getConfig().getBooleanElse("FoodMultitask", false)) return;
+        var config = GrimAPI.INSTANCE.getConfigManager().getConfig();
+        if (!config.getBooleanElse("legacygrim.FoodMultitask", config.getBooleanElse("FoodMultitask", false))) return;
         try {
             FoodMultitask module = new FoodMultitask(plugin);
             Bukkit.getPluginManager().registerEvents(module, plugin);

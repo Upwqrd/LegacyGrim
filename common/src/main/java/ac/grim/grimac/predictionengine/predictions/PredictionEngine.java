@@ -1,11 +1,12 @@
 package ac.grim.grimac.predictionengine.predictions;
 
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.predictionengine.SneakingEstimator;
-import ac.grim.grimac.predictionengine.predictions.rideable.EntitySpeedAllowance;
 import ac.grim.grimac.predictionengine.movementtick.MovementTickerPlayer;
 import ac.grim.grimac.predictionengine.predictions.input.Input;
 import ac.grim.grimac.predictionengine.predictions.input.InputTransformer;
+import ac.grim.grimac.predictionengine.predictions.rideable.EntitySpeedAllowance;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.data.IndexedVector3d;
 import ac.grim.grimac.utils.data.KnownInput;
@@ -68,8 +69,11 @@ public class PredictionEngine {
 
         EntitySpeedAllowance.addCandidates(player, possibleVelocities);
         if (this instanceof PredictionEngineNormal) FastWebAllowance.addCandidates(player, possibleVelocities);
-        player.strafeAllowance.addCandidates(player, possibleVelocities, this instanceof PredictionEngineNormal || this instanceof PredictionEngineLava || this instanceof PredictionEngineWater);
-        if (this instanceof PredictionEngineNormal) player.scaffoldTowerAllowance.addCandidates(player, possibleVelocities);
+        LegacySettings settings = LegacySettings.get();
+        player.strafeAllowance.addCandidates(player, possibleVelocities, this instanceof PredictionEngineNormal
+                || settings.lavaStrafe && this instanceof PredictionEngineLava
+                || settings.waterStrafe && this instanceof PredictionEngineWater);
+        if (settings.scaffoldTower && this instanceof PredictionEngineNormal) player.scaffoldTowerAllowance.addCandidates(player, possibleVelocities);
         if (this instanceof PredictionEngineElytra) player.getElytraControl().addCandidates(player, possibleVelocities);
 
         // Finally, this was not 0.03 or small movements, so we can attempt to predict it.
@@ -314,7 +318,8 @@ public class PredictionEngine {
     }
 
     public void addFluidPushingToStartingVectors(GrimPlayer player, Set<VectorData> data) {
-        for (VectorData vectorData : new HashSet<>(data)) {
+        boolean cancelFluidPush = LegacySettings.get().cancelFluidPush && !player.inVehicle();
+        for (VectorData vectorData : cancelFluidPush ? new HashSet<>(data) : data) {
             Vector3dm pushing = vectorData.isKnockback() ? player.baseTickWaterPushing : player.baseTickFluidPushing;
             // Sneaking in water
             if (vectorData.isKnockback() && player.baseTickAddition.lengthSquared() != 0) {
@@ -335,7 +340,7 @@ public class PredictionEngine {
                     pushing = player.baseTickWaterPushing;
                 }
             }
-            if (player.inVehicle() || pushing.lengthSquared() == 0 || vectorData.isTrident()
+            if (!cancelFluidPush || pushing.lengthSquared() == 0 || vectorData.isTrident()
                     || vectorData.isSwimHop() || vectorData.vectorType == VectorData.VectorType.Climbable) continue;
             for (int axes = 1; axes <= 3; axes++) {
                 Vector3dm movement = vectorData.vector.clone();

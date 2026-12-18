@@ -1,13 +1,14 @@
 package ac.grim.grimac.platform.bukkit.events;
 
 import ac.grim.grimac.GrimAPI;
+import ac.grim.grimac.manager.config.LegacySettings;
+import ac.grim.grimac.platform.api.Platform;
+import ac.grim.grimac.platform.api.scheduler.TaskHandle;
+import ac.grim.grimac.platform.bukkit.GrimACBukkitLoaderPlugin;
+import ac.grim.grimac.platform.bukkit.entity.BukkitGrimEntity;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.math.Vector3dm;
 import ac.grim.grimac.utils.nmsutil.Collisions;
-import ac.grim.grimac.platform.api.Platform;
-import ac.grim.grimac.platform.api.scheduler.TaskHandle;
-import ac.grim.grimac.platform.bukkit.entity.BukkitGrimEntity;
-import ac.grim.grimac.platform.bukkit.GrimACBukkitLoaderPlugin;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import ac.grim.grimac.platform.bukkit.utils.reflection.PaperUtils;
@@ -48,10 +49,6 @@ public final class BlockPhaseProtection implements Listener {
         volatile boolean pending;
     }
 
-    private static boolean enabled(String key) {
-        return GrimAPI.INSTANCE.getConfigManager().getConfig().getBooleanElse(key, true);
-    }
-
     public static void start() {
         if (PacketEvents.getAPI().getServerManager().getVersion().isOlderThan(ServerVersion.V_1_17)) return;
         BlockPhaseProtection protection = new BlockPhaseProtection();
@@ -84,7 +81,7 @@ public final class BlockPhaseProtection implements Listener {
     public void onInteract(PlayerInteractEvent event) {
         if (event.useItemInHand() == Event.Result.DENY || event.getItem() == null || event.getItem().getType() != Material.ENDER_PEARL
                 || event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK
-                || !enabled("PearlPhasePrevention")) return;
+                || !LegacySettings.get().pearlProtection) return;
         if (closeToWall(event.getPlayer(), event.getPlayer().getEyeLocation().getDirection()))
             event.setUseItemInHand(Event.Result.DENY);
     }
@@ -92,7 +89,7 @@ public final class BlockPhaseProtection implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onLaunch(ProjectileLaunchEvent event) {
         if (event.getEntity() instanceof EnderPearl pearl && pearl.getShooter() instanceof Player player
-                && enabled("PearlPhasePrevention") && closeToWall(player, pearl.getVelocity())) event.setCancelled(true);
+                && LegacySettings.get().pearlProtection && closeToWall(player, pearl.getVelocity())) event.setCancelled(true);
     }
 
     private static boolean closeToWall(Player player, Vector direction) {
@@ -101,8 +98,8 @@ public final class BlockPhaseProtection implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent event) {
-        boolean pearl = event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL && enabled("PearlPhasePrevention");
-        if (!pearl && !enabled("PushOutOfBlocks")) return;
+        boolean pearl = event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL && LegacySettings.get().pearlProtection;
+        if (!pearl && !LegacySettings.get().pushOut) return;
         Player player = event.getPlayer();
         State state = states.get(player.getUniqueId());
         if (state == null || state.pending) return;
@@ -112,15 +109,16 @@ public final class BlockPhaseProtection implements Listener {
     }
 
     void check(Player player, boolean pearl) {
+        LegacySettings settings = LegacySettings.get();
         State state = states.get(player.getUniqueId());
         if (state == null || state.pending || !player.isOnline() || player.isDead() || player.getGameMode() == GameMode.SPECTATOR
-                || !(pearl ? enabled("PearlPhasePrevention") : enabled("PushOutOfBlocks"))) return;
+                || !(pearl ? settings.pearlProtection : settings.pushOut)) return;
         Location current = player.getLocation();
         int obstruction = obstructions(player, current);
         if (obstruction != 2) return;
         Location exit = null;
         int maxHeight = current.getWorld().getMaxHeight();
-        for (int up = 1; up <= 3; up++) {
+        for (int up = 1; up <= settings.pushHeight; up++) {
             double exitY = Math.floor(current.getY()) + up;
             if (exitY >= maxHeight) break;
             Location candidate = current.clone();
@@ -182,7 +180,7 @@ public final class BlockPhaseProtection implements Listener {
 
     @EventHandler
     public void onWebFailure(PlayerFailMoveEvent event) {
-        if (event.getFailReason() != PlayerFailMoveEvent.FailReason.MOVED_WRONGLY) return;
+        if (!LegacySettings.get().fastWeb || event.getFailReason() != PlayerFailMoveEvent.FailReason.MOVED_WRONGLY) return;
         var grim = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getPlayer().getUniqueId());
         if (event.getPlayer().isGliding() || grim == null || grim.disableGrim || grim.noSetbackPermission
                 || grim.getSetbackTeleportUtil().shouldBlockMovement()) return;

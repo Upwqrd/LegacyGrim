@@ -1,6 +1,7 @@
 package ac.grim.grimac.platform.bukkit.events;
 
 import ac.grim.grimac.GrimAPI;
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.platform.api.Platform;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -21,7 +22,7 @@ import org.bukkit.util.BoundingBox;
 
 public final class EmbeddedInteractionGuard implements Listener {
     static boolean blocked(Player player) {
-        if (player.getGameMode() == GameMode.SPECTATOR) return false;
+        if (!LegacySettings.get().blockEmbeddedActions || player.getGameMode() == GameMode.SPECTATOR) return false;
         var world = player.getWorld();
         var body = player.getBoundingBox().clone().expand(-1.0E-5);
         for (int x = (int) Math.floor(body.getMinX()); x <= Math.floor(body.getMaxX()); x++) {

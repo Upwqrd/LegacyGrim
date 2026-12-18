@@ -82,6 +82,7 @@ public class BaseConfigManager {
         disablePongCancelling = config.getBooleanElse("disable-pong-cancelling", false);
         int configuredUpdatePermissionTicks = config.getIntElse("update-permission-ticks", -1);
         updatePermissionTicks = configuredUpdatePermissionTicks <= 0 ? -1 : configuredUpdatePermissionTicks;
+        LegacySettings.reload(config);
     }
 
     // ran on start, can be used to handle things that can't be done while loading

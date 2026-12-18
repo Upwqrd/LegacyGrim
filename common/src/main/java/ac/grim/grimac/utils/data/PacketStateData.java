@@ -13,14 +13,22 @@ public class PacketStateData {
     public boolean packetCriticalRise, packetCriticalDenied;
     public volatile boolean resetPacketCriticalPair;
     private long packetCriticalTime;
-    private long packetCriticalBudget = 200_000_000L;
+    private long packetCriticalBudget;
+    private int criticalRate, criticalBurst;
 
-    public boolean allowPacketCritical(long now) {
+    public boolean allowPacketCritical(long now, int rate, int burst) {
+        long period = 1_000_000_000L / rate;
+        long capacity = period * burst;
+        if (criticalRate != rate || criticalBurst != burst) {
+            criticalRate = rate;
+            criticalBurst = burst;
+            packetCriticalBudget = capacity;
+        }
         long elapsed = now - packetCriticalTime;
         packetCriticalTime = now;
-        if (elapsed > 0) packetCriticalBudget += Math.min(elapsed, 200_000_000L - packetCriticalBudget);
-        if (packetCriticalBudget < 50_000_000L) return false;
-        packetCriticalBudget -= 50_000_000L;
+        if (elapsed > 0) packetCriticalBudget += Math.min(elapsed, capacity - packetCriticalBudget);
+        if (packetCriticalBudget < period) return false;
+        packetCriticalBudget -= period;
         return true;
     }
     public boolean lastPacketWasTeleport = false;

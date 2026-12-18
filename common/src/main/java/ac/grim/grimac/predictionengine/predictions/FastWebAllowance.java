@@ -1,5 +1,6 @@
 package ac.grim.grimac.predictionengine.predictions;
 
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.data.VectorData;
 import ac.grim.grimac.utils.nmsutil.StuckSpeed;
@@ -7,14 +8,12 @@ import ac.grim.grimac.utils.nmsutil.StuckSpeed;
 import java.util.List;
 
 final class FastWebAllowance {
-    static final double MOVEMENT_MULTIPLIER = 0.6;
-    private static final double VERTICAL_LIMIT = 10.34 / (20 * 3.6);
-
     private FastWebAllowance() {
     }
 
     static void addCandidates(GrimPlayer player, List<VectorData> candidates) {
-        if (player.inVehicle() || player.isFlying || player.wasFlying || player.isGliding || player.wasGliding
+        LegacySettings settings = LegacySettings.get();
+        if (!settings.fastWeb || player.inVehicle() || player.isFlying || player.wasFlying || player.isGliding || player.wasGliding
                 || player.isClimbing || player.isSwimming || player.wasTouchingWater || player.wasTouchingLava
                 || player.packetStateData.tryingToRiptide || player.packetStateData.lastPacketWasTeleport) return;
 
@@ -27,10 +26,10 @@ final class FastWebAllowance {
                     || source.isSwimHop() || source.isKnockback() || source.isExplosion()) continue;
 
             // Scale each axis from the same pre-web motion, keeping the original candidate for vanilla movement.
-            double horizontalScale = MOVEMENT_MULTIPLIER / stuck.getX();
+            double horizontalScale = settings.webMultiplier / stuck.getX();
             double vanillaY = source.vector.getY();
-            double fastY = fastVertical(vanillaY, player.actualMovement.getY(), stuck.getY(), alreadyInWeb);
-            boolean horizontal = source.vector.getX() != 0 || source.vector.getZ() != 0;
+            double fastY = fastVertical(vanillaY, player.actualMovement.getY(), stuck.getY(), alreadyInWeb, settings);
+            boolean horizontal = horizontalScale > 1 && (source.vector.getX() != 0 || source.vector.getZ() != 0);
             boolean vertical = fastY != vanillaY;
             if (horizontal) addScaled(candidates, source, horizontalScale, vanillaY);
             if (vertical) addScaled(candidates, source, 1, fastY);
@@ -38,15 +37,16 @@ final class FastWebAllowance {
         }
     }
 
-    private static double fastVertical(double vanillaY, double requestedY, double slowdown, boolean alreadyInWeb) {
+    private static double fastVertical(double vanillaY, double requestedY, double slowdown, boolean alreadyInWeb, LegacySettings settings) {
         if (vanillaY == 0 || !Double.isFinite(requestedY)) return vanillaY;
-        double scaledY = vanillaY * (MOVEMENT_MULTIPLIER / slowdown);
+        if (settings.webVertical == 0) return vanillaY;
+        double scaledY = vanillaY * (settings.webMultiplier / slowdown);
         if (vanillaY > 0) {
-            double fastestRise = alreadyInWeb ? Math.min(VERTICAL_LIMIT, scaledY) : scaledY;
+            double fastestRise = alreadyInWeb ? Math.min(settings.webVertical, scaledY) : scaledY;
             return Math.max(vanillaY, Math.min(fastestRise, requestedY));
         }
 
-        double fastestFall = alreadyInWeb ? -VERTICAL_LIMIT : scaledY;
+        double fastestFall = alreadyInWeb ? -settings.webVertical : scaledY;
         return Math.min(vanillaY, Math.max(fastestFall, requestedY));
     }
 

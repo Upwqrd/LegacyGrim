@@ -1,6 +1,6 @@
 package ac.grim.grimac.platform.bukkit.events;
 
-import ac.grim.grimac.GrimAPI;
+import ac.grim.grimac.manager.config.LegacySettings;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -91,7 +91,7 @@ public final class CrystalSwapGuard implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onAttack(PrePlayerAttackEntityEvent event) {
         Integer changed = slotChanges.get(event.getPlayer().getUniqueId());
-        if (event.willAttack() && changed != null && changed == Bukkit.getCurrentTick())
+        if (LegacySettings.get().blockSwapAttacks && event.willAttack() && changed != null && changed == Bukkit.getCurrentTick())
             event.setCancelled(true);
     }
 
@@ -102,16 +102,16 @@ public final class CrystalSwapGuard implements Listener {
     }
     void onPlace(Cancellable event, Player player, EquipmentSlot hand) {
         Integer changed = slotChanges.get(player.getUniqueId());
+        LegacySettings settings = LegacySettings.get();
         int elapsed = changed == null ? 1 : Bukkit.getCurrentTick() - changed;
         if (player.getInventory().getItem(hand).getType() != Material.END_CRYSTAL
                 || (hand == EquipmentSlot.HAND && elapsed >= 0 && elapsed < 1
-                && !GrimAPI.INSTANCE.getConfigManager().getConfig().getBooleanElse("AllowCrystalSilentSwap", false)))
+                && !settings.crystalSilentSwap))
             event.setCancelled(true);
         if (event.isCancelled()) return;
         Budget value = budget(player);
-        var config = GrimAPI.INSTANCE.getConfigManager().getConfig();
-        int normal = config.getIntElse("CrystalPlaceLimit", 6);
-        int swapped = config.getIntElse("CrystalSwapPlaceLimit", 0);
+        int normal = settings.crystalLimit;
+        int swapped = settings.swapLimit;
         synchronized (value) {
             long now = clock.getAsLong();
             boolean swap = hand == EquipmentSlot.HAND && now - value.heldSince < SECOND;

@@ -6,6 +6,7 @@ import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.type.PacketSendListener;
 import ac.grim.grimac.checks.type.PostPredictionListener;
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.PredictionComplete;
 import ac.grim.grimac.utils.data.Pair;
@@ -250,7 +251,7 @@ public class KnockbackHandler extends Check implements PacketSendListener, PostP
 
     @Override
     public void onReload(@NotNull ConfigManager config) {
-        offsetToFlag = Double.POSITIVE_INFINITY;
+        offsetToFlag = LegacySettings.get().cancelKnockback ? Double.POSITIVE_INFINITY : config.getDoubleElse("Knockback.threshold", 0.001);
         maxAdv = config.getDoubleElse("Knockback.max-advantage", 1);
         immediate = config.getDoubleElse("Knockback.immediate-setback-threshold", 0.1);
         multiplier = config.getDoubleElse("Knockback.setback-decay-multiplier", 0.999);

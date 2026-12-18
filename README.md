@@ -12,7 +12,7 @@ A GrimAC fork for **Folia 1.21.11** with support for additional movement, mining
 |---|---|
 | **EntitySpeed** | Faster movement on controlled mounts and vehicles, up to **60 km/h** horizontally. |
 | **Strafe** | Strafe is allowed. |
-| **Step / ReverseStep** | Step up or down **1 block** by default; `step-height` can be set from 0 to 2 blocks. ReverseStep is disabled in cobwebs. |
+| **Step / ReverseStep** | Step up or down **2 blocks** by default; `step-height` can be set from 0 to 2 blocks. ReverseStep is disabled in cobwebs. |
 | **ElytraFly Control** | Defaults to **100 km/h horizontally**, **10 km/h vertically**, and a maximum rise of **10 blocks above the start of the current flight**. Speed limits are configurable in `elytra-control`. |
 | **Scaffold Tower Plain** | Vertical ascent by placing blocks underneath the player is allowed. |
 | **FastWeb** | Allows up to **60%** of pre-web horizontal movement. Once web slowdown is active, the FastWeb allowance is capped at **10.34 km/h** vertically at 20 TPS. Disabled during elytra gliding and on the first tick after gliding. |
@@ -26,11 +26,11 @@ Speeds are listed at **20 TPS**. Normal boat acceleration on ice, firework boost
 | Feature | Rule |
 |---|---|
 | **InstantRebreak / Silent mining** | Silent mining and instant rebreaking are allowed for blocks softer than obsidian, including ender chests. Obsidian and harder blocks require a fresh mining cycle. |
-| **Packet Criticals** | Stationary packet criticals are allowed. |
+| **Packet Criticals** | Packet criticals require standing still by default. Set `legacygrim.packet-criticals.only-standing` to `false` to allow them while moving. Vanilla jump criticals are unaffected. |
 | **KillAura without rotations** | Attacking players and mobs without turning toward the target is allowed; reach checks still apply. |
-| **Block placement limit** | Defaults to **2 placements per server tick** per player, shared by both hands. Configurable in `BlockPlaceLimit`. |
-| **Crystal placement rate** | Defaults to **10 placements/s** while holding a crystal, or **8/s** with SilentSwap. Configurable in `CrystalPlaceLimit` and `CrystalSwapPlaceLimit`. FasterCrystals is supported. |
-| **Crystal silent swap** | By default, main-hand placement is allowed starting on the tick after a held-slot change. To allow same-tick placement, set `AllowCrystalSilentSwap: true`. |
+| **Block placement limit** | Defaults to **3 placements per server tick** per player, shared by both hands. Configurable in `BlockPlaceLimit`. |
+| **Crystal placement rate** | Defaults to **10 placements/s** across both hands. The main hand is limited to **7/s** for one second after a swap. Configurable in `CrystalPlaceLimit` and `CrystalSilentSwapPlaceLimit`. FasterCrystals is supported. |
+| **Crystal silent swap** | Same-tick placement is allowed by default. Set `AllowCrystalSilentSwap: false` to require waiting until the next tick. |
 | **Crystal attack reach** | Up to **4.5 blocks**. Attack reach for players and other entities is unchanged. |
 | **Crystal placement without rotation checks** | RotationPlace checks are disabled for crystals. |
 
@@ -39,33 +39,73 @@ Speeds are listed at **20 TPS**. Normal boat acceleration on ice, firework boost
 - **FakeFly:** Elytra flight while wearing a chestplate is blocked.
 - **Pearl phase protection:** throws directly into adjacent blocks are blocked. Configurable in `PearlPhasePrevention`.
 - **Push out of blocks:** moves the player upward to free space, up to 3 blocks. Configurable in `PushOutOfBlocks`. Falling blocks are excluded.
-- **Actions inside full blocks:** item use, block and crystal placement, entity interaction, and eating are blocked. Movement, attacks, and mining remain available. Falling blocks are excluded.
+- **Actions inside full blocks:** item use, block and crystal placement, and entity interaction are blocked. Food is allowed. Movement, attacks, and mining remain available. Falling blocks are excluded.
 - **Multitask:** separate installation options are described [below](#multitask).
 
 ## Fork settings
 
-Default values in `plugins/GrimAC/config.yml`:
+The [default config](common/src/main/resources/config/en.yml) and [Russian config](common/src/main/resources/config/ru.yml) group fork settings under `legacygrim`. Version 15 migrates older keys and keeps existing overrides. The updater saves a backup before migration.
 
 ```yaml
-BlockPlaceLimit: 2
-AllowCrystalSilentSwap: false
-CrystalPlaceLimit: 10
-CrystalSwapPlaceLimit: 8
-step-height: 1.0
-PearlPhasePrevention: true
-PushOutOfBlocks: true
-elytra-control:
-    enabled: true
-    horizontal-speed-kmh: 100.0
-    vertical-speed-kmh: 10.0
-    max-rise-blocks: 10.0
+legacygrim:
+    step-height: 2.0
+    reverse-step: true
+    strafe:
+        enabled: true
+        base-speed: 0.2873
+        water: true
+        lava: true
+    entity-speed:
+        enabled: true
+        max-kmh: 60.0
+    fast-web:
+        enabled: true
+        movement-multiplier: 0.6
+        vertical-speed-kmh: 10.34
+    elytra-control:
+        enabled: true
+        horizontal-speed-kmh: 100.0
+        vertical-speed-kmh: 10.0
+        max-rise-blocks: 10.0
+    glide-equip-delay-ticks: 2
+    scaffold-tower: true
+    no-slow: true
+    velocity:
+        knockback: true
+        explosion: true
+        fluid-push: true
+
+    allow-attacks-without-rotation: true
+    block-swap-tick-attacks: true
+    packet-criticals:
+        enabled: true
+        only-standing: true
+        pairs-per-second: 20
+        burst: 4
+    allow-crystal-attacks-without-rotation: true
+    allow-crystal-placement-without-rotation: true
+    crystal-reach: 4.5
+    AllowCrystalSilentSwap: true
+    CrystalPlaceLimit: 10
+    CrystalSilentSwapPlaceLimit: 7
+
+    BlockPlaceLimit: 3
+    speed-mine:
+        enabled: true
+        instant-rebreak: true
+        hardness-below: 50.0
+    PearlPhasePrevention: true
+    PushOutOfBlocks: true
+    push-out-height: 3
+    block-embedded-actions: true
+    FoodMultitask: false
 ```
 
-Run `/grim reload` after making changes. Setting a block placement or crystal rate limit to `0` disables that limiter. `step-height: 0` keeps vanilla stepping. For Control, `enabled: false` disables the additional allowance; `vertical-speed-kmh: 0` allows horizontal Control only; `max-rise-blocks: -1` removes the rise limit, while `0` prevents additional ascent above the starting height.
+Use `/grim reload` to apply the settings. Placement limits use 0 to disable the corresponding limit. Step accepts 0–2 blocks. ReverseStep requires Strafe. Velocity switches allow cancellation when enabled. Disabling them restores Grim's checks and configured thresholds. Crystal reach only extends the normal range. The swap cap applies to the main hand for one second after a swap and cannot raise the shared cap.
 
-The Control rise limit applies to each flight. Starting a new flight or teleporting resets the height reference.
+The FastWeb multiplier applies to pre-web movement. The vertical limit applies once slowdown is active. Elytra Control limits the rise per flight. Teleporting resets the height reference. Set `max-rise-blocks` to -1 for unlimited rise.
 
-Strafe, EntitySpeed, FastWeb, Scaffold Tower Plain, Packet Criticals, NoSlow, and Velocity do not have individual toggles.
+SpeedMine controls the second target and late tool changes. InstantRebreak has its own switch and applies strictly below the configured hardness, capped at 50. Hard-block timing and server confirmation remain mandatory.
 
 See [README-FORK.md](README-FORK.md) for detailed rules and build commands.
 
@@ -74,7 +114,7 @@ See [README-FORK.md](README-FORK.md) for detailed rules and build commands.
 
 The main LegacyGrim branches do not include a built-in Multitask implementation. Three options are available:
 
-- **Plugin reflection:** use the [1.21.11-multitask](https://github.com/Upwqrd/LegacyGrim/tree/1.21.11-multitask) or [26.3-multitask](https://github.com/Upwqrd/LegacyGrim/tree/26.3-multitask) branch. Set `FoodMultitask: true` in the plugin configuration and restart the server.
+- **Plugin reflection:** use the [1.21.11-multitask](https://github.com/Upwqrd/LegacyGrim/tree/1.21.11-multitask) or [26.3-multitask](https://github.com/Upwqrd/LegacyGrim/tree/26.3-multitask) branch. Set `legacygrim.FoodMultitask` to `true` and restart the server.
 - **Server fork:** use [Paper-multitask](https://github.com/Upwqrd/Paper-multitask), [Folia-multitask](https://github.com/Upwqrd/Folia-multitask), or [Canvas-multitask](https://github.com/Upwqrd/Canvas-multitask). Choose the `<version>-multitask` branch matching your server.
 - **Java agent:** use [MultitaskAgent](https://github.com/Upwqrd/MultitaskAgent). Add `-javaagent:multitask-agent.jar` before `-jar` in the startup command and restart the server.
 
