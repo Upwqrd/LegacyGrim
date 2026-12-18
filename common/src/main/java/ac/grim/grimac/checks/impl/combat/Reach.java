@@ -20,6 +20,7 @@ import ac.grim.grimac.api.storage.verbose.Verbose;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.type.PacketReceiveListener;
+import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.data.packetentity.PacketEntity;
@@ -222,7 +223,7 @@ public class Reach extends Check implements PacketReceiveListener {
             SimpleCollisionBox targetBox = getTargetBox(reachEntity);
 
             double maxReach = applyReachModifiers(targetBox, hasAttackRange, itemMaxReach, itemHitboxMargin, !player.packetStateData.didLastMovementIncludePosition);
-            if (reachEntity.getType() == EntityTypes.END_CRYSTAL) maxReach = Math.max(maxReach, 4.5);
+            if (reachEntity.getType() == EntityTypes.END_CRYSTAL) maxReach = Math.max(maxReach, LegacySettings.get().crystalReach);
             return ReachUtils.getMinReachToBox(player, targetBox) > maxReach;
         }
     }
@@ -263,7 +264,10 @@ public class Reach extends Check implements PacketReceiveListener {
 
         double movementAllowance = attackRangeMovement == null ? 0 : getAttackRangeMovementAllowance(attackRangeMovement);
         double maxReach = applyReachModifiers(targetBox, hasAttackRange, itemMaxReach, itemHitboxMargin, !player.packetStateData.didLastLastMovementIncludePosition) + movementAllowance;
-        if (reachEntity.getType() == EntityTypes.END_CRYSTAL) maxReach = Math.max(maxReach, 4.5);
+        LegacySettings settings = LegacySettings.get();
+        if (reachEntity.getType() == EntityTypes.END_CRYSTAL) maxReach = Math.max(maxReach, settings.crystalReach);
+        boolean ignoreRotation = reachEntity.getType() == EntityTypes.END_CRYSTAL
+                ? settings.crystalNoRotate : reachEntity.isLivingEntity && settings.livingNoRotate;
         double minDistance = Double.MAX_VALUE;
 
         // https://bugs.mojang.com/browse/MC-67665
@@ -293,7 +297,7 @@ public class Reach extends Check implements PacketReceiveListener {
                 final Vector3d eyePos = new Vector3d(x, y + eye, z);
                 Vector3d endReachPos = eyePos.add(lookVec.getX(), lookVec.getY(), lookVec.getZ());
 
-                Vector3d intercept = reachEntity.isLivingEntity || reachEntity.getType() == EntityTypes.END_CRYSTAL
+                Vector3d intercept = ignoreRotation
                         ? VectorUtils.cutBoxToVector(x, y + eye, z, targetBox).toVector3d()
                         : ReachUtils.calculateIntercept(targetBox, eyePos, endReachPos).first();
 
