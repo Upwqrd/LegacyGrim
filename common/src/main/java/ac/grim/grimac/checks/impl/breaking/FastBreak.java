@@ -144,13 +144,11 @@ public class FastBreak extends Check implements BlockBreakListener, PacketReceiv
         if (blockBreak.action != DiggingAction.FINISHED_DIGGING) return;
         StateType finishedType = observedType(blockBreak.block);
         if (finishedType.isAir()) return;
-        if (finishedType == target.clientType) {
-            scoreFinish(blockBreak);
-        } else {
-            // Vanilla continues at the same position across a server replacement. The old block's
-            // timing cannot describe that finish, but later retries should use the replacement.
+        if (finishedType != target.clientType) {
             target = new Target(blockBreak.position, blockBreak.block.getGlobalId(), finishedType);
         }
+        // Keep the best damage from either block in the same mining window.
+        scoreFinish(blockBreak);
         if (blockBreak.isCancelled()) return;
         lastFinishBreak = System.currentTimeMillis();
         maximumBlockDamage = 0;
