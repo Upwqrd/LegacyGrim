@@ -1,6 +1,6 @@
 package ac.grim.grimac.platform.bukkit.events;
 
-import ac.grim.grimac.manager.config.LegacySettings;
+import ac.grim.grimac.legacygrim.LegacySettings;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;

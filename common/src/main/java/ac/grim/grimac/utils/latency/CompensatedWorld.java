@@ -282,7 +282,7 @@ public class CompensatedWorld implements PacketWorld {
         Vector3i asVector = new Vector3i(x, y, z);
         if (!isCurrentlyPredicting && player.checkManager != null) {
             FastBreak fastBreak = player.checkManager.get(FastBreak.class);
-            if (fastBreak != null) fastBreak.onBlockUpdate(asVector, combinedID);
+            if (fastBreak != null) fastBreak.mining().onBlockUpdate(asVector, combinedID);
         }
         BlockPrediction prediction = originalServerBlocks.get(asVector.getSerializedPosition());
 

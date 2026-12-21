@@ -1,6 +1,6 @@
 package ac.grim.grimac.platform.bukkit.events;
 
-import ac.grim.grimac.manager.config.LegacySettings;
+import ac.grim.grimac.legacygrim.LegacySettings;
 import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
 import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;

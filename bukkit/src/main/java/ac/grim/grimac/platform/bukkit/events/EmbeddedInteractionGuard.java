@@ -1,7 +1,7 @@
 package ac.grim.grimac.platform.bukkit.events;
 
 import ac.grim.grimac.GrimAPI;
-import ac.grim.grimac.manager.config.LegacySettings;
+import ac.grim.grimac.legacygrim.LegacySettings;
 import ac.grim.grimac.platform.api.Platform;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;

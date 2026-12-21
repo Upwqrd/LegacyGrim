@@ -1,5 +1,6 @@
 package ac.grim.grimac.utils.data;
 
+import ac.grim.grimac.legacygrim.combat.PacketCriticals;
 import com.github.retrooper.packetevents.protocol.player.InteractionHand;
 import com.github.retrooper.packetevents.util.Vector3d;
 import lombok.Getter;
@@ -10,27 +11,7 @@ public class PacketStateData {
     public boolean packetPlayerOnGround = false;
     public boolean lastElytraStartWasDuplicate;
     public boolean lastElytraStartWasContinuation;
-    public boolean packetCriticalRise, packetCriticalDenied;
-    public volatile boolean resetPacketCriticalPair;
-    private long packetCriticalTime;
-    private long packetCriticalBudget;
-    private int criticalRate, criticalBurst;
-
-    public boolean allowPacketCritical(long now, int rate, int burst) {
-        long period = 1_000_000_000L / rate;
-        long capacity = period * burst;
-        if (criticalRate != rate || criticalBurst != burst) {
-            criticalRate = rate;
-            criticalBurst = burst;
-            packetCriticalBudget = capacity;
-        }
-        long elapsed = now - packetCriticalTime;
-        packetCriticalTime = now;
-        if (elapsed > 0) packetCriticalBudget += Math.min(elapsed, capacity - packetCriticalBudget);
-        if (packetCriticalBudget < period) return false;
-        packetCriticalBudget -= period;
-        return true;
-    }
+    public final PacketCriticals criticals = new PacketCriticals();
     public boolean lastPacketWasTeleport = false;
     public boolean cancelDuplicatePacket, lastPacketWasOnePointSeventeenDuplicate = false;
     public boolean lastTransactionPacketWasValid = false;

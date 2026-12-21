@@ -1,6 +1,7 @@
 package ac.grim.grimac.manager.config;
 
 import ac.grim.grimac.api.config.ConfigManager;
+import ac.grim.grimac.legacygrim.LegacySettings;
 import ac.grim.grimac.utils.anticheat.LogUtil;
 import lombok.Getter;
 

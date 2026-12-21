@@ -3,13 +3,11 @@ package ac.grim.grimac.events.packets;
 import ac.grim.grimac.GrimAPI;
 import ac.grim.grimac.checks.impl.badpackets.BadPacketsB;
 import ac.grim.grimac.checks.impl.breaking.FastBreak;
-import ac.grim.grimac.manager.config.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.*;
 import ac.grim.grimac.utils.blockplace.BlockPlaceResult;
 import ac.grim.grimac.utils.blockplace.ConsumesBlockPlace;
 import ac.grim.grimac.utils.change.BlockModification;
-import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.data.*;
 import ac.grim.grimac.utils.inventory.Inventory;
 import ac.grim.grimac.utils.latency.CompensatedWorld;
@@ -30,7 +28,6 @@ import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.player.DiggingAction;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
 import com.github.retrooper.packetevents.protocol.player.InteractionHand;
-import com.github.retrooper.packetevents.protocol.potion.PotionTypes;
 import com.github.retrooper.packetevents.protocol.world.BlockFace;
 import com.github.retrooper.packetevents.protocol.world.Location;
 import com.github.retrooper.packetevents.protocol.world.states.WrappedBlockState;
@@ -426,8 +423,8 @@ public class CheckManagerListener extends PacketListenerAbstract {
             teleportData = !TELEPORT_CONTAINS_POSITION && flying.hasPositionChanged() && flying.hasRotationChanged() ? player.getSetbackTeleportUtil().checkTeleportQueue(position.getX(), position.getY(), position.getZ(), location.getYaw(), location.getPitch()) : new TeleportAcceptData();
             player.packetStateData.lastPacketWasTeleport = teleportData.isTeleport();
 
-            if (isPacketCritical(player, flying)) {
-                if (player.packetStateData.packetCriticalDenied) {
+            if (player.packetStateData.criticals.matches(player, flying)) {
+                if (player.packetStateData.criticals.isDenied()) {
                     event.setCancelled(true);
                     player.onPacketCancel();
                 }
@@ -633,42 +630,9 @@ public class CheckManagerListener extends PacketListenerAbstract {
         if (player == null) return;
         if (event.getPacketType() == PacketType.Play.Server.PLAYER_POSITION_AND_LOOK
                 || event.getPacketType() == PacketType.Play.Server.RESPAWN) {
-            player.packetStateData.resetPacketCriticalPair = true;
+            player.packetStateData.criticals.requestReset();
         }
         player.checkManager.onPacketSend(event);
-    }
-
-    private static boolean isPacketCritical(GrimPlayer player, WrapperPlayClientPlayerFlying flying) {
-        if (player.packetStateData.resetPacketCriticalPair) {
-            player.packetStateData.resetPacketCriticalPair = false;
-            player.packetStateData.packetCriticalRise = false;
-        }
-        boolean rise = player.packetStateData.packetCriticalRise;
-        player.packetStateData.packetCriticalRise = false;
-        LegacySettings settings = LegacySettings.get();
-        if (settings.criticalRate == 0) return false;
-        if (!flying.hasPositionChanged() || flying.hasRotationChanged() || flying.isOnGround()
-                || player.packetStateData.lastPacketWasTeleport || !player.onGround || !player.hasGravity
-                || player.inVehicle() || player.isFlying || player.isGliding || player.isClimbing || player.isSwimming
-                || player.wasTouchingWater || player.wasTouchingLava || player.packetStateData.tryingToRiptide
-                || player.clientVelocity.getY() > 0 || player.compensatedEntities.hasPotionEffect(PotionTypes.LEVITATION)
-                || player.compensatedEntities.hasPotionEffect(PotionTypes.SLOW_FALLING)
-                || player.getSetbackTeleportUtil().shouldBlockMovement()) return false;
-        Vector3d position = flying.getLocation().getPosition();
-        if (position.getX() != player.x || position.getZ() != player.z) return false;
-        if (rise && position.getY() == player.y) {
-            if (settings.criticalOnlyStanding && player.packetStateData.knownInput.moving()) player.packetStateData.packetCriticalDenied = true;
-            return true;
-        }
-        if (rise || !(position.getY() >= player.y + 0.0625 && position.getY() <= player.y + 0.0626)
-                || Collisions.isEmpty(player, new SimpleCollisionBox(player.boundingBox.minX, player.y - 1.0E-5, player.boundingBox.minZ,
-                player.boundingBox.maxX, player.y, player.boundingBox.maxZ))
-                || !Collisions.isEmpty(player, player.boundingBox.copy().expandToCoordinate(0, 0.0626, 0).expand(-Collisions.COLLISION_EPSILON))) return false;
-        boolean moved = player.packetStateData.didLastMovementIncludePosition && (player.x != player.lastX || player.z != player.lastZ);
-        player.packetStateData.packetCriticalDenied = (settings.criticalOnlyStanding && (moved || player.packetStateData.knownInput.moving()))
-                || !player.packetStateData.allowPacketCritical(System.nanoTime(), settings.criticalRate, settings.criticalBurst);
-        player.packetStateData.packetCriticalRise = true;
-        return true;
     }
 
     private static boolean isDuplicatePacket(@NotNull GrimPlayer player, @NotNull WrapperPlayClientPlayerFlying flying) {
@@ -853,7 +817,7 @@ public class CheckManagerListener extends PacketListenerAbstract {
         final BlockBreak blockBreak = new BlockBreak(player, packet.getBlockPosition(), packet.getBlockFace(), packet.getBlockFaceId(), action, packet.getSequence(), player.compensatedWorld.getBlock(packet.getBlockPosition()));
 
         FastBreak fastBreak = player.checkManager.get(FastBreak.class);
-        if (fastBreak.shouldModifyPackets() && fastBreak.isInvalidRebreak(blockBreak)) blockBreak.cancel();
+        if (fastBreak.shouldModifyPackets() && fastBreak.mining().isInvalidRebreak(blockBreak)) blockBreak.cancel();
         else player.checkManager.onBlockBreak(blockBreak);
 
         if (blockBreak.isCancelled()) {
@@ -868,7 +832,7 @@ public class CheckManagerListener extends PacketListenerAbstract {
 
         if (action == DiggingAction.FINISHED_DIGGING && player.gamemode != GameMode.CREATIVE && isBreakable(blockBreak.block.getType())) {
             // An instant break leaves no vanilla destroyPos for STOP. Let the server check a fresh START.
-            if (fastBreak.needsInstantStart(blockBreak)) {
+            if (fastBreak.shouldModifyPackets() && fastBreak.mining().needsInstantStart(blockBreak)) {
                 packet.setAction(DiggingAction.START_DIGGING);
                 event.markForReEncode(true);
             }

@@ -1,6 +1,6 @@
-package ac.grim.grimac.predictionengine.predictions;
+package ac.grim.grimac.legacygrim.movement;
 
-import ac.grim.grimac.manager.config.LegacySettings;
+import ac.grim.grimac.legacygrim.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.data.VectorData;
 import ac.grim.grimac.utils.math.Vector3dm;

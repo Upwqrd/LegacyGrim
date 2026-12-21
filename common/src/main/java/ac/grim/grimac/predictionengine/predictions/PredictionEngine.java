@@ -1,12 +1,13 @@
 package ac.grim.grimac.predictionengine.predictions;
 
-import ac.grim.grimac.manager.config.LegacySettings;
+import ac.grim.grimac.legacygrim.LegacySettings;
+import ac.grim.grimac.legacygrim.movement.EntitySpeedAllowance;
+import ac.grim.grimac.legacygrim.movement.FastWebAllowance;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.predictionengine.SneakingEstimator;
 import ac.grim.grimac.predictionengine.movementtick.MovementTickerPlayer;
 import ac.grim.grimac.predictionengine.predictions.input.Input;
 import ac.grim.grimac.predictionengine.predictions.input.InputTransformer;
-import ac.grim.grimac.predictionengine.predictions.rideable.EntitySpeedAllowance;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.data.IndexedVector3d;
 import ac.grim.grimac.utils.data.KnownInput;

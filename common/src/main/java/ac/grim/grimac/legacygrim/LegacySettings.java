@@ -1,4 +1,4 @@
-package ac.grim.grimac.manager.config;
+package ac.grim.grimac.legacygrim;
 
 import ac.grim.grimac.api.config.ConfigManager;
 
@@ -10,7 +10,7 @@ public final class LegacySettings {
         return current;
     }
 
-    static void reload(ConfigManager config) {
+    public static void reload(ConfigManager config) {
         current = new LegacySettings(config);
     }
 

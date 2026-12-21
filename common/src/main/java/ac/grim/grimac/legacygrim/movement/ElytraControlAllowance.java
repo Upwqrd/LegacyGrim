@@ -1,4 +1,4 @@
-package ac.grim.grimac.predictionengine.predictions;
+package ac.grim.grimac.legacygrim.movement;
 
 import ac.grim.grimac.api.config.ConfigManager;
 import ac.grim.grimac.player.GrimPlayer;

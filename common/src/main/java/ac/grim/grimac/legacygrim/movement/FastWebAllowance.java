@@ -1,17 +1,17 @@
-package ac.grim.grimac.predictionengine.predictions;
+package ac.grim.grimac.legacygrim.movement;
 
-import ac.grim.grimac.manager.config.LegacySettings;
+import ac.grim.grimac.legacygrim.LegacySettings;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.data.VectorData;
 import ac.grim.grimac.utils.nmsutil.StuckSpeed;
 
 import java.util.List;
 
-final class FastWebAllowance {
+public final class FastWebAllowance {
     private FastWebAllowance() {
     }
 
-    static void addCandidates(GrimPlayer player, List<VectorData> candidates) {
+    public static void addCandidates(GrimPlayer player, List<VectorData> candidates) {
         LegacySettings settings = LegacySettings.get();
         if (!settings.fastWeb || player.inVehicle() || player.isFlying || player.wasFlying || player.isGliding || player.wasGliding
                 || player.isClimbing || player.isSwimming || player.wasTouchingWater || player.wasTouchingLava
