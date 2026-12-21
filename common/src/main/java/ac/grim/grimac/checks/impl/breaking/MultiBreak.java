@@ -3,6 +3,7 @@ package ac.grim.grimac.checks.impl.breaking;
 import ac.grim.grimac.api.storage.verbose.Verbose;
 import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
+import ac.grim.grimac.checks.impl.PendingPredictionFlags;
 import ac.grim.grimac.checks.impl.verbose.VerboseCodecs;
 import ac.grim.grimac.checks.type.BlockBreakListener;
 import ac.grim.grimac.checks.type.PostPredictionListener;
@@ -14,16 +15,14 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.player.DiggingAction;
 import com.github.retrooper.packetevents.protocol.world.BlockFace;
 import com.github.retrooper.packetevents.util.Vector3i;
-
-import java.util.ArrayList;
-import java.util.List;
+import org.jetbrains.annotations.NotNull;
 
 @CheckData(name = "MultiBreak", stableKey = "grim.breaking.multi_break", description = "Tried to break multiple different blocks in the same movement tick", experimental = true)
 public class MultiBreak extends Check implements BlockBreakListener, PreViaPacketReceiveListener, PostPredictionListener {
     private static final Verbose V =
-            Verbose.of("face={face}, lastFace={face}, pos=({sint}, {sint}, {sint}), lastPos=({sint}, {sint}, {sint})");
+            Verbose.of("face={face}, lastFace={face}, pos={mcpos}, lastPos={mcpos}");
 
-    private final List<FlagData> flags = new ArrayList<>();
+    private final PendingPredictionFlags<FlagData> flags = new PendingPredictionFlags<>(this::flagPending);
     private boolean hasBroken;
     private BlockFace lastFace;
     private Vector3i lastPos;
@@ -43,8 +42,8 @@ public class MultiBreak extends Check implements BlockBreakListener, PreViaPacke
             final int previousFace = VerboseCodecs.enumId(lastFace);
             if (!player.canSkipTicks()) {
                 var buf = V.write(verbose()).uint(face).uint(previousFace)
-                        .sint(blockBreak.position.x).sint(blockBreak.position.y).sint(blockBreak.position.z)
-                        .sint(lastPos.x).sint(lastPos.y).sint(lastPos.z);
+                        .mcPos(blockBreak.position.x, blockBreak.position.y, blockBreak.position.z)
+                        .mcPos(lastPos.x, lastPos.y, lastPos.z);
                 if (flag(buf) && shouldModifyPackets()) {
                     blockBreak.cancel();
                 }
@@ -59,7 +58,7 @@ public class MultiBreak extends Check implements BlockBreakListener, PreViaPacke
     }
 
     @Override
-    public void onPreViaPacketReceive(PacketReceiveEvent event) {
+    public void onPreViaPacketReceive(@NotNull PacketReceiveEvent event) {
         if (!player.cameraEntity.isSelf() || isTickPacket(event.getPacketType())) {
             hasBroken = false;
         }
@@ -69,17 +68,13 @@ public class MultiBreak extends Check implements BlockBreakListener, PreViaPacke
     public void onPredictionComplete(PredictionComplete predictionComplete) {
         if (!player.canSkipTicks()) return;
 
-        try {
-            if (player.isTickingReliablyFor(3)) {
-                for (FlagData data : flags) {
-                    flag(V.write(verbose()).uint(data.face()).uint(data.previousFace())
-                            .sint(data.pos().x).sint(data.pos().y).sint(data.pos().z)
-                            .sint(data.previousPos().x).sint(data.previousPos().y).sint(data.previousPos().z));
-                }
-            }
-        } finally {
-            flags.clear();
-        }
+        flags.drain(player.isTickingReliablyFor(3));
+    }
+
+    private void flagPending(FlagData data) {
+        flag(V.write(verbose()).uint(data.face()).uint(data.previousFace())
+                .mcPos(data.pos().x, data.pos().y, data.pos().z)
+                .mcPos(data.previousPos().x, data.previousPos().y, data.previousPos().z));
     }
 
     private record FlagData(int face, int previousFace, Vector3i pos, Vector3i previousPos) {}

@@ -32,9 +32,13 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
     }
 
     private static final boolean SERVER_HAS_OFFHAND = PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_9);
+    private static final boolean SERVER_HAS_SPECTATOR = PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_8);
+    // TridentItem#releaseUsing does nothing before the trident has been in use for this many ticks
+    private static final int TRIDENT_USE_TICKS = 10;
 
     public static void handleUseItem(@NotNull GrimPlayer player, @NotNull InteractionHand hand) {
         ItemStack item = player.inventory.getItemInHand(hand);
+        player.packetStateData.lastUseItem.onUseItem(hand == InteractionHand.MAIN_HAND, item == null ? ItemTypes.AIR : item.getType());
 
         if (item == null) {
             player.packetStateData.cancelRiptideUse();
@@ -68,40 +72,71 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
         if (event.isCancelled()) return;
         if (event.getPacketType() == PacketType.Play.Client.PLAYER_DIGGING) {
             WrapperPlayClientPlayerDigging dig = new WrapperPlayClientPlayerDigging(event);
-            final GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
-            if (player == null) return;
+            if (dig.getAction() == DiggingAction.CANCEL_USE_ITEM) {
+                final GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
+                if (player == null) return;
+                player.packetStateData.cancelRiptideUse();
+
+                player.packetStateData.setSlowedByUsingItem(false);
+                player.packetStateData.slowedByUsingItemTransaction = player.lastTransactionReceived.get();
+                return;
+            }
 
             if (dig.getAction() != DiggingAction.RELEASE_USE_ITEM) {
-                if (dig.getAction() == DiggingAction.SWAP_ITEM_WITH_OFFHAND
-                        || dig.getAction() == DiggingAction.DROP_ITEM
+                if (dig.getAction() == DiggingAction.SWAP_ITEM_WITH_OFFHAND || dig.getAction() == DiggingAction.DROP_ITEM
                         || dig.getAction() == DiggingAction.DROP_ITEM_STACK) {
-                    player.packetStateData.cancelRiptideUse();
+                    GrimPlayer user = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
+                    if (user != null) user.packetStateData.cancelRiptideUse();
                 }
                 return;
             }
 
+            final GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
+            if (player == null) return;
+
             InteractionHand riptideHand = player.packetStateData.releaseRiptideUse();
+            boolean wasUsingItem = player.packetStateData.isSlowedByUsingItem();
             player.packetStateData.setSlowedByUsingItem(false);
             player.packetStateData.slowedByUsingItemTransaction = player.lastTransactionReceived.get();
 
-            if (riptideHand != null && PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_13)) {
-                ItemStack held = player.inventory.getItemInHand(riptideHand);
-                if (held != null && held.getType() == ItemTypes.TRIDENT
-                        && held.getEnchantmentLevel(EnchantmentTypes.RIPTIDE) > 0
-                        && (!held.isDamageableItem() || held.getDamageValue() < held.getMaxDamage() - 1)
-                        && !player.checkManager.getCompensatedCooldown().hasItem(held)) {
-                    player.packetStateData.tryingToRiptide = true;
+            if (wasUsingItem && PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_13)) {
+                ItemStack hand = player.inventory.getItemInHand(player.packetStateData.itemInUseHand);
+
+                // With no tick ends the slot the client told us of after the server's word may still be unheard
+                if (!player.supportsEndTick() && player.packetStateData.itemInUseHand == InteractionHand.MAIN_HAND) {
+                    player.packetStateData.lastUseItem.onRelease(hand.getType());
+                }
+
+                // The client only launches from a trident it has been using for 10 ticks. We count those in tick
+                // ends, so a client that doesn't send them is only held to having started the use with a trident
+                if (riptideHand == player.packetStateData.itemInUseHand
+                        && (!hand.isDamageableItem() || hand.getDamageValue() < hand.getMaxDamage() - 1)
+                        && !player.checkManager.getCompensatedCooldown().hasItem(hand)
+                        && hand.getType() == ItemTypes.TRIDENT && hand.getEnchantmentLevel(EnchantmentTypes.RIPTIDE) > 0) {
+                    boolean mainHand = player.packetStateData.itemInUseHand == InteractionHand.MAIN_HAND;
+                    int ticks = player.supportsEndTick() ? TRIDENT_USE_TICKS : 0;
+                    if (player.packetStateData.lastUseItem.clientStarted(mainHand, ItemTypes.TRIDENT, ticks)) {
+                        player.packetStateData.tryingToRiptide = true;
+                        player.packetStateData.riptideUseUnproven = false;
+                    } else if (player.packetStateData.lastUseItem.serverMayHaveStarted(mainHand, ItemTypes.TRIDENT, ticks)) {
+                        // Only a client that went ticks without hearing the server stop the use gets here, and it looks
+                        // like one that holds its answers back. Claimed, so the movement check resyncs it without a flag
+                        player.packetStateData.tryingToRiptide = true;
+                        player.packetStateData.riptideUseUnproven = true;
+                    }
                 }
             }
-        }
-
-        if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType()) || event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END) {
+        } else if (WrapperPlayClientPlayerFlying.isFlying(event.getPacketType()) || event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END) {
             final GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
             if (player == null) return;
             if (player.packetStateData.lastPacketWasTeleport) player.packetStateData.cancelRiptideUse();
             else if (player.supportsEndTick() ? event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END
                     : WrapperPlayClientPlayerFlying.isFlying(event.getPacketType())) {
                 player.packetStateData.onRiptideUseTick();
+            }
+            // Flying packets stand in for ticks on a client with no tick end, whose ticks we don't count on
+            if (player.supportsEndTick() == (event.getPacketType() == PacketType.Play.Client.CLIENT_TICK_END)) {
+                player.packetStateData.lastUseItem.onTick(player.inventory.getHeldItem().getType());
             }
             if (!player.packetStateData.isSlowedByUsingItem()) return;
 
@@ -114,18 +149,16 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
                     player.checkManager.getNoSlow().didSlotChangeLastTick = true;
                 }
             }
-        }
-
-        if (event.getPacketType() == PacketType.Play.Client.HELD_ITEM_CHANGE) {
+        } else if (event.getPacketType() == PacketType.Play.Client.HELD_ITEM_CHANGE) {
             final int slot = new WrapperPlayClientHeldItemChange(event).getSlot();
 
-            // Stop people from spamming the server with out of bounds exceptions
+            // Stop people from spamming the server with out-of-bounds exceptions
             if (slot > 8 || slot < 0) return;
 
             final GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
             if (player == null) return;
 
-            // do we need to do this with block breaks too?
+            // TODO: do we need to do this with block breaks too?
             // Prevent issues if the player switches slots, while lagging, standing still, and is placing blocks
             CheckManagerListener.handleQueuedPlaces(player, false, 0, 0, System.currentTimeMillis());
 
@@ -153,10 +186,7 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
         if (event.getPacketType() == PacketType.Play.Client.USE_ITEM || (event.getPacketType() == PacketType.Play.Client.PLAYER_BLOCK_PLACEMENT && new WrapperPlayClientPlayerBlockPlacement(event).getFace() == BlockFace.OTHER)) {
             final GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
             if (player == null) return;
-
-            if (PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_8)
-                    && player.gamemode == GameMode.SPECTATOR)
-                return;
+            if (SERVER_HAS_SPECTATOR && player.gamemode == GameMode.SPECTATOR) return;
 
             final InteractionHand hand = SERVER_HAS_OFFHAND && event.getPacketType() == PacketType.Play.Client.USE_ITEM
                     ? new WrapperPlayClientUseItem(event).getHand()

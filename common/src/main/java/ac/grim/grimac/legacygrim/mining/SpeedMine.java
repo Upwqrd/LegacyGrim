@@ -80,6 +80,10 @@ public final class SpeedMine {
     }
 
     public boolean isInvalidRebreak(BlockBreak blockBreak) {
+        if (blockBreak.action == DiggingAction.START_DIGGING) {
+            return blockBreak.position.y < player.compensatedWorld.getMinHeight()
+                    || blockBreak.position.y >= player.compensatedWorld.getMaxHeight();
+        }
         if (player.gamemode != GameMode.CREATIVE && finishedBreak && isRebreak(blockBreak))
             return !allowsRebreak(rebreakType(blockBreak));
         return requiresHardBlockProgress(blockBreak) && !hasHardBlockProgress(blockBreak);
@@ -115,7 +119,7 @@ public final class SpeedMine {
     }
 
     public boolean needsInstantStart(BlockBreak blockBreak) {
-        if (!instantStart || !blockBreak.position.equals(rebreakPosition) || player.gamemode != GameMode.SURVIVAL) return false;
+        if (blockBreak.action != DiggingAction.FINISHED_DIGGING || !instantStart || !blockBreak.position.equals(rebreakPosition) || player.gamemode != GameMode.SURVIVAL) return false;
         StateType type = blockBreak.block.getType();
         // The server evaluates the actual tool on START, including a same-tick slot swap.
         return !type.isAir() && allowsRebreak(type)
@@ -163,13 +167,9 @@ public final class SpeedMine {
     }
 
     public boolean handlesFinish(BlockBreak blockBreak) {
+        if (rebreakPosition == null) return false;
         return requiresHardBlockProgress(blockBreak)
                 || finishedBreak && isRebreak(blockBreak) && allowsRebreak(rebreakType(blockBreak));
-    }
-
-    public double includeHeldTool(BlockBreak blockBreak, Vector3i target, double damage) {
-        if (!LegacySettings.get().speedMine || !blockBreak.position.equals(target)) return damage;
-        return Math.max(damage, BlockBreakSpeed.getBlockDamage(player, player.inventory.getHeldItem(), rebreakType(blockBreak)));
     }
 
     public void updateDamage(Vector3i target) {

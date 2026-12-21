@@ -7,7 +7,7 @@ on:
                 description: 'The runner to use for the build job.'
                 required: false
                 type: string
-                default: 'ix'
+                default: 'ubuntu-latest'
             is-release-build:
                 description: 'True if this is a release build, which affects versioning and publishing.'
                 required: true
@@ -86,14 +86,6 @@ jobs:
                   # only explicitly seeded runs upload the large Gradle User Home cache.
                   cache-read-only: ${{ github.event_name == 'pull_request' || (inputs.runner == 'ix' && !inputs.refresh-gradle-cache) }}
                   cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-            - name: Cache Gradle Loom Cache
-              uses: actions/cache@v5
-              with:
-                  path: .gradle/loom-cache
-                  key: loom-cache-${{ runner.os }}-${{ hashFiles('**/libs.versions.toml', 'fabric/**/build.gradle.kts') }}
-                  restore-keys: |
-                      loom-cache-${{ runner.os }}
 
             - name: Set Git Environment Variables
               run: |
@@ -278,7 +270,7 @@ jobs:
                   # Union of both shipped variants (mc-publish reads the multi-line
                   # scalar as OR). Keep in sync with fabric.mod.json depends.minecraft.
                   game-versions: |
-                      >=1.16.1 <=26.3
+                      >=1.16.1 <=26.4.1
                   dependencies: 'fabric-api'
 
             #------------------------------------------------------------------
@@ -303,7 +295,7 @@ jobs:
                     paper
                     folia
                     purpur
-                  game-versions: '>=1.7 <=26.3'
+                  game-versions: '>=1.7 <=26.4.1'
 
             - name: Publish to API
               if: ${{ inputs.publish-artifacts == true && env.BUILD_UPDATE_TOKEN != '' && inputs.is-release-build == false }}

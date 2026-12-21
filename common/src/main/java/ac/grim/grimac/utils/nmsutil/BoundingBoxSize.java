@@ -40,8 +40,6 @@ public final class BoundingBoxSize {
             return 0.7f;
         } else if (type == EntityTypes.WITHER_SKELETON) {
             return player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_9) ? 0.7f : 0.72f;
-        } else if (type == EntityTypes.WITHER_SKULL || type == EntityTypes.SHULKER_BULLET) {
-            return 0.3125f;
         } else if (type == EntityTypes.HOGLIN || type == EntityTypes.ZOGLIN) {
             if (player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_26_2) && packetEntity.isBaby) return 0.75f;
             return 1.3964844f;
@@ -53,8 +51,10 @@ public final class BoundingBoxSize {
             return 0.875f;
         } else if (type == EntityTypes.HAPPY_GHAST) {
             return 4.0f;
-        } else if (type == EntityTypes.CHICKEN || type == EntityTypes.ENDERMITE || type == EntityTypes.SILVERFISH || type == EntityTypes.VEX || type == EntityTypes.TADPOLE) {
+        } else if (type == EntityTypes.CHICKEN || type == EntityTypes.ENDERMITE || type == EntityTypes.VEX || type == EntityTypes.TADPOLE) {
             return type == EntityTypes.CHICKEN && packetEntity.isBaby && player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_26_1) ? 0.3f : 0.4f;
+        } else if (type == EntityTypes.SILVERFISH) {
+            return player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_8) ? 0.4f : 0.3f;
         } else if (type == EntityTypes.RABBIT) {
             if (player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_26_1)) return packetEntity.isBaby ? 0.24f : 0.49F;
             return player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_9) ? 0.4f : 0.6f;
@@ -76,7 +76,7 @@ public final class BoundingBoxSize {
             return 2f;
         } else if (type == EntityTypes.ENDER_DRAGON) {
             return 16f;
-        } else if (type == EntityTypes.FIREBALL) {
+        } else if (type == EntityTypes.FIREBALL || type == EntityTypes.DRAGON_FIREBALL) {
             return 1f;
         } else if (type == EntityTypes.GHAST) {
             return 4f;
@@ -127,8 +127,6 @@ public final class BoundingBoxSize {
             }
 
             return 0.3125f;
-        } else if (type == EntityTypes.SMALL_FIREBALL) {
-            return 0.3125f;
         } else if (type == EntityTypes.SPIDER) {
             return 1.4f;
         } else if (type == EntityTypes.SQUID || type == EntityTypes.GLOW_SQUID) {
@@ -142,18 +140,25 @@ public final class BoundingBoxSize {
         } else if (EntityTypes.isTypeInstanceOf(type, EntityTypes.CAMEL)) {
             if (player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_26_2) && packetEntity.isBaby) return 0.95f;
             return 1.7f;
-        } else if (type == EntityTypes.WIND_CHARGE) {
-            return 0.3125f;
         } else if (type == EntityTypes.ARMOR_STAND) {
             return 0.5F;
         } else if (type == EntityTypes.FALLING_BLOCK) {
             return 0.98F;
-        } else if (type == EntityTypes.FIREWORK_ROCKET) {
-            return 0.25F;
-        } else if ((EntityTypes.isTypeInstanceOf(type, EntityTypes.ABSTRACT_PIGLIN) || type == EntityTypes.DROWNED || type == EntityTypes.HUSK || type == EntityTypes.ZOMBIE || type == EntityTypes.VILLAGER || type == EntityTypes.ZOMBIE_VILLAGER || type == EntityTypes.ZOMBIFIED_PIGLIN) &&
+        } else if ((EntityTypes.isTypeInstanceOf(type, EntityTypes.ABSTRACT_PIGLIN) || type == EntityTypes.DROWNED || type == EntityTypes.HUSK || type == EntityTypes.ZOMBIE || type == EntityTypes.FROSTBITE || type == EntityTypes.VILLAGER || type == EntityTypes.ZOMBIE_VILLAGER || type == EntityTypes.ZOMBIFIED_PIGLIN) &&
                         player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_26_1) && packetEntity.isBaby) {
             return 0.49f;
+        } else if (EntityTypes.isTypeInstanceOf(type, EntityTypes.ABSTRACT_ARROW)) {
+            return 0.5f;
+        } else if (type == EntityTypes.WITHER_SKULL || type == EntityTypes.SHULKER_BULLET
+                || EntityTypes.isTypeInstanceOf(type, EntityTypes.ABSTRACT_WIND_CHARGE)
+                || type == EntityTypes.SMALL_FIREBALL) {
+            return 0.3125f;
+        } else if (EntityTypes.isTypeInstanceOf(type, EntityTypes.PROJECTILE_ABSTRACT) // this includes wind charges, so it must be after the wind charge check
+                || type == EntityTypes.FIREWORK_ROCKET || type == EntityTypes.EYE_OF_ENDER
+                || type == EntityTypes.LLAMA_SPIT || type == EntityTypes.FISHING_BOBBER) {
+            return 0.25f;
         }
+
         return 0.6f;
     }
 
@@ -288,8 +293,6 @@ public final class BoundingBoxSize {
             return player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_26_1) && packetEntity.isBaby ? 0.63f : player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_9) ? 0.8f : 0.95f;
         } else if (type == EntityTypes.PARROT || type == EntityTypes.BAT || type == EntityTypes.PIG || type == EntityTypes.SPIDER) {
             return 0.9f;
-        } else if (type == EntityTypes.WITHER_SKULL || type == EntityTypes.SHULKER_BULLET) {
-            return 0.3125f;
         } else if (type == EntityTypes.BLAZE) {
             return 1.8f;
         } else if (EntityTypes.isTypeInstanceOf(type, EntityTypes.BOAT)) {
@@ -329,7 +332,7 @@ public final class BoundingBoxSize {
             return 2f;
         } else if (type == EntityTypes.ENDER_DRAGON) {
             return 8f;
-        } else if (type == EntityTypes.FIREBALL) {
+        } else if (type == EntityTypes.FIREBALL || type == EntityTypes.DRAGON_FIREBALL) {
             return 1f;
         } else if (type == EntityTypes.FOX) {
             if (player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_26_2) && packetEntity.isBaby) return 0.42f;
@@ -406,7 +409,7 @@ public final class BoundingBoxSize {
         } else if (type == EntityTypes.SHULKER) { // Could maybe guess peek size, although seems useless
             return 2f;
         } else if (type == EntityTypes.SILVERFISH) {
-            return 0.3f;
+            return player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_8) ? 0.3f : 0.7f;
         } else if (type == EntityTypes.SKELETON) {
             return player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_9) ? 1.99f : 1.95f;
         } else if (type == EntityTypes.SKELETON_HORSE) {
@@ -420,8 +423,6 @@ public final class BoundingBoxSize {
                         ? 0.51000005f * size : 0.6f * size;
             }
 
-            return 0.3125f;
-        } else if (type == EntityTypes.SMALL_FIREBALL) {
             return 0.3125f;
         } else if (type == EntityTypes.SNOW_GOLEM) {
             return 1.9f;
@@ -450,21 +451,28 @@ public final class BoundingBoxSize {
             return 1.99f;
         } else if (type == EntityTypes.PARCHED) {
             return 1.99f;
-        } else if (type == EntityTypes.WIND_CHARGE) {
-            return 0.3125f;
         } else if (type == EntityTypes.ARMOR_STAND) {
             return 1.975F;
         } else if (type == EntityTypes.FALLING_BLOCK) {
             return 0.98F;
         } else if (type == EntityTypes.VILLAGER && player.getClientVersion().isOlderThan(ClientVersion.V_1_9)) {
             return 1.8F;
-        } else if (type == EntityTypes.FIREWORK_ROCKET) {
-            return 0.25F;
         } else if (type == EntityTypes.COPPER_GOLEM) {
             return 1.0F;
-        } else if ((EntityTypes.isTypeInstanceOf(type, EntityTypes.ABSTRACT_PIGLIN) || type == EntityTypes.DROWNED || type == EntityTypes.HUSK || type == EntityTypes.ZOMBIE || type == EntityTypes.ZOMBIE_VILLAGER || type == EntityTypes.VILLAGER || type == EntityTypes.ZOMBIFIED_PIGLIN) && player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_26_1) && packetEntity.isBaby) {
+        } else if ((EntityTypes.isTypeInstanceOf(type, EntityTypes.ABSTRACT_PIGLIN) || type == EntityTypes.DROWNED || type == EntityTypes.HUSK || type == EntityTypes.ZOMBIE || type == EntityTypes.FROSTBITE || type == EntityTypes.ZOMBIE_VILLAGER || type == EntityTypes.VILLAGER || type == EntityTypes.ZOMBIFIED_PIGLIN) && player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_26_1) && packetEntity.isBaby) {
             return player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_26_2) ? 0.98f : 0.99f;
+        } else if (EntityTypes.isTypeInstanceOf(type, EntityTypes.ABSTRACT_ARROW)) {
+            return 0.5f;
+        } else if (type == EntityTypes.WITHER_SKULL || type == EntityTypes.SHULKER_BULLET
+                || EntityTypes.isTypeInstanceOf(type, EntityTypes.ABSTRACT_WIND_CHARGE)
+                || type == EntityTypes.SMALL_FIREBALL) {
+            return 0.3125f;
+        } else if (EntityTypes.isTypeInstanceOf(type, EntityTypes.PROJECTILE_ABSTRACT) // this includes wind charges, so it must be after the wind charge check
+                || type == EntityTypes.FIREWORK_ROCKET || type == EntityTypes.EYE_OF_ENDER
+                || type == EntityTypes.LLAMA_SPIT || type == EntityTypes.FISHING_BOBBER) {
+            return 0.25f;
         }
+
         return 1.95f;
     }
 
@@ -487,6 +495,7 @@ public final class BoundingBoxSize {
                         type == EntityTypes.AXOLOTL ||
                         type == EntityTypes.RABBIT ||
                         type == EntityTypes.ZOMBIE ||
+                        type == EntityTypes.FROSTBITE ||
                         type == EntityTypes.DROWNED ||
                         type == EntityTypes.HUSK ||
                         type == EntityTypes.VILLAGER ||

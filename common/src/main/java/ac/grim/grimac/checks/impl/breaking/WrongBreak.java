@@ -8,30 +8,30 @@ import ac.grim.grimac.checks.type.BlockBreakListener;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.BlockBreak;
 import ac.grim.grimac.utils.nmsutil.BlockBreakSpeed;
-import com.github.retrooper.packetevents.PacketEvents;
-import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.player.DiggingAction;
 import com.github.retrooper.packetevents.protocol.world.states.WrappedBlockState;
-import com.github.retrooper.packetevents.protocol.world.states.type.StateTypes;
 import com.github.retrooper.packetevents.util.Vector3i;
 
 @CheckData(name = "WrongBreak", stableKey = "grim.breaking.wrong_break", description = "Sent block break progress for a different block than the one being mined")
 public class WrongBreak extends Check implements BlockBreakListener {
     private static final Verbose V =
-            Verbose.of("action={digging}, last=[({sint}, {sint}, {sint})|null], pos=({sint}, {sint}, {sint})");
+            Verbose.of("action={digging}, last=[{mcpos}|null], pos={mcpos}");
 
-    private final int exemptedY = player.getClientVersion().isOlderThan(ClientVersion.V_1_8) ? 255 : (PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_14) ? -1 : 4095);
+    // MultiPlayerGameMode's initial destroyBlockPos, until it starts a non-instant break.
+    private static final Vector3i INITIAL_MINING_POSITION = new Vector3i(-1, -1, -1);
+    // Only a non-instant start sets the position that can be resumed.
+    private Vector3i rememberedTarget;
+
+    private final int exemptedY = player.getClientVersion().isOlderThan(ClientVersion.V_1_8) ? 255 : -1;
     private boolean lastBlockWasInstantBreak = false;
     private Vector3i lastBlock, lastCancelledBlock, lastLastBlock = null;
 
     public WrongBreak(final GrimPlayer player) {
         super(player);
-    }
-
-    public void resetMiningState() {
-        lastBlock = lastCancelledBlock = lastLastBlock = null;
-        lastBlockWasInstantBreak = false;
+        if (player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_14_4)) {
+            rememberedTarget = INITIAL_MINING_POSITION;
+        }
     }
 
     // The client sometimes sends a weird cancel packet
@@ -47,20 +47,32 @@ public class WrongBreak extends Check implements BlockBreakListener {
         return player.getClientVersion().isOlderThan(ClientVersion.V_1_14_4)
                 // getBlockDamage might not return the correct value if the player
                 // switched slots before this, check all slots just to be safe
-                || !BlockBreakSpeed.couldInstantlyBreakBlock(player, block.getType());
+                || !BlockBreakSpeed.couldInstantlyBreakBlock(player, player.getClientMiningBlockType(block));
+    }
+
+    public void resetMiningState() {
+        lastBlock = lastCancelledBlock = lastLastBlock = null;
+        lastBlockWasInstantBreak = false;
+        rememberedTarget = player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_14_4) ? INITIAL_MINING_POSITION : null;
+    }
+
+    private boolean isExpectedFinish(Vector3i pos) {
+        return pos.equals(lastBlock) || pos.equals(rememberedTarget)
+                && (player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_14_4) || pos.equals(lastCancelledBlock));
     }
 
     @Override
     public void onBlockBreak(BlockBreak blockBreak) {
         if (blockBreak.action == DiggingAction.START_DIGGING) {
-            if (blockBreak.isCancelled() || blockBreak.block.getType().isAir()
-                    || blockBreak.position.y < player.compensatedWorld.getMinHeight()
-                    || blockBreak.position.y >= player.compensatedWorld.getMaxHeight()) return;
+            if (blockBreak.isCancelled() || blockBreak.block.getType().isAir()) return;
             final Vector3i pos = blockBreak.position;
-
-            // getBlockDamage might not return the correct value if the player
-            // switched slots before this, check all slots just to be safe
-            lastBlockWasInstantBreak = BlockBreakSpeed.couldInstantlyBreakBlock(player, blockBreak.block.getType());
+            BlockBreak.MiningStart start = blockBreak.getMiningStart();
+            lastBlockWasInstantBreak = start.isInstant();
+            if (!lastBlockWasInstantBreak) {
+                rememberedTarget = start.type().isAir() ? null : pos;
+            } else if (player.getClientVersion().isOlderThan(ClientVersion.V_1_14_4)) {
+                rememberedTarget = null;
+            }
             lastCancelledBlock = null;
             lastLastBlock = lastBlock;
             lastBlock = pos;
@@ -74,10 +86,8 @@ public class WrongBreak extends Check implements BlockBreakListener {
                 if (player.getClientVersion().isOlderThan(ClientVersion.V_1_14_4) || (!lastBlockWasInstantBreak && pos.equals(lastCancelledBlock))) {
                     var buf = V.write(verbose()).uint(VerboseCodecs.enumId(DiggingAction.CANCELLED_DIGGING))
                             .bool(lastBlock != null)
-                            .sint(lastBlock == null ? 0 : lastBlock.x)
-                            .sint(lastBlock == null ? 0 : lastBlock.y)
-                            .sint(lastBlock == null ? 0 : lastBlock.z)
-                            .sint(pos.x).sint(pos.y).sint(pos.z);
+                            .mcPos(lastBlock == null ? 0 : lastBlock.x, lastBlock == null ? 0 : lastBlock.y, lastBlock == null ? 0 : lastBlock.z)
+                            .mcPos(pos.x, pos.y, pos.z);
                     if (flag(buf)) {
                         if (shouldModifyPackets()) {
                             blockBreak.cancel();
@@ -94,17 +104,16 @@ public class WrongBreak extends Check implements BlockBreakListener {
 
         if (blockBreak.action == DiggingAction.FINISHED_DIGGING) {
             final Vector3i pos = blockBreak.position;
-            boolean trackedHardBlock = player.checkManager.get(FastBreak.class).mining().hasHardBlockProgress(blockBreak);
 
             // when a player looks away from the mined block, they send a cancel, and if they look at it again, they don't send another start. (thanks mojang!)
-            if (!trackedHardBlock && !pos.equals(lastCancelledBlock) && (!lastBlockWasInstantBreak || player.getClientVersion().isOlderThan(ClientVersion.V_1_14_4)
-                    || blockBreak.block.getType() == StateTypes.COBWEB && !BlockBreakSpeed.couldInstantlyBreakBlock(player, StateTypes.COBWEB)) && !pos.equals(lastBlock)) {
+            // A modern instant break can also leave the previous mining position intact.
+            if (isExpectedFinish(pos) || blockBreak.trackedHardBlock) {
+                lastBlock = pos;
+            } else {
                 var buf = V.write(verbose()).uint(VerboseCodecs.enumId(DiggingAction.FINISHED_DIGGING))
                         .bool(lastBlock != null)
-                        .sint(lastBlock == null ? 0 : lastBlock.x)
-                        .sint(lastBlock == null ? 0 : lastBlock.y)
-                        .sint(lastBlock == null ? 0 : lastBlock.z)
-                        .sint(pos.x).sint(pos.y).sint(pos.z);
+                        .mcPos(lastBlock == null ? 0 : lastBlock.x, lastBlock == null ? 0 : lastBlock.y, lastBlock == null ? 0 : lastBlock.z)
+                        .mcPos(pos.x, pos.y, pos.z);
                 if (flag(buf)) {
                     if (shouldModifyPackets()) {
                         blockBreak.cancel();
@@ -114,6 +123,7 @@ public class WrongBreak extends Check implements BlockBreakListener {
 
             // 1.14.4+ clients don't send another start break in protected regions
             if (player.getClientVersion().isOlderThan(ClientVersion.V_1_14_4)) {
+                rememberedTarget = null;
                 lastCancelledBlock = null;
                 lastLastBlock = null;
                 lastBlock = null;
