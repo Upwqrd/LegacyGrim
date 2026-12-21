@@ -17,6 +17,6 @@ public class PacketEntityRideable extends PacketEntity {
         super(player, uuid, type, x, y, z);
         this.trackEntityEquipment = true;
         setAttribute(Attributes.STEP_HEIGHT, 1.0f);
-        trackAttribute(ValuedAttribute.ranged(Attributes.MOVEMENT_SPEED, 0.1f, 0, 1024));
+        trackAttribute(Attributes.MOVEMENT_SPEED, ValuedAttribute.ranged(0.1f, 0, 1024));
     }
 }
