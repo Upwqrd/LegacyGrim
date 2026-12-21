@@ -867,6 +867,11 @@ public class CheckManagerListener extends PacketListenerAbstract {
         player.queuedBreaks.add(blockBreak);
 
         if (action == DiggingAction.FINISHED_DIGGING && player.gamemode != GameMode.CREATIVE && isBreakable(blockBreak.block.getType())) {
+            // An instant break leaves no vanilla destroyPos for STOP. Let the server check a fresh START.
+            if (fastBreak.needsInstantStart(blockBreak)) {
+                packet.setAction(DiggingAction.START_DIGGING);
+                event.markForReEncode(true);
+            }
             player.compensatedWorld.startPredicting();
             player.compensatedWorld.updateBlock(blockBreak.position.x, blockBreak.position.y, blockBreak.position.z, 0);
             player.compensatedWorld.stopPredicting(packet);
