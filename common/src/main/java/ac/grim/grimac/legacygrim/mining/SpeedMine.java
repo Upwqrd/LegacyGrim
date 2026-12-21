@@ -28,6 +28,7 @@ public final class SpeedMine {
     private final class HardBlockProgress {
         final Vector3i position;
         final int blockId;
+        final int startSlot = player.packetStateData.lastSlotSelected;
         final long startedAt = System.currentTimeMillis() - 50;
         final long transactionClock = player.getPlayerClockAtLeast();
         double maximumDamage;
@@ -177,11 +178,17 @@ public final class SpeedMine {
             primaryHardBlock.updateDamage(player.compensatedWorld.getServerBlock(target));
     }
 
+    public double finishDamage(StateType type, int startSlot) {
+        boolean swapped = LegacySettings.get().speedMine && startSlot != player.packetStateData.lastSlotSelected;
+        return BlockBreakSpeed.getBlockDamage(player, player.inventory.getHeldItem(), type, swapped);
+    }
+
     public double earlyFinishMillis(BlockBreak blockBreak) {
         if (!requiresHardBlockProgress(blockBreak) || !hasHardBlockProgress(blockBreak)) return 0;
         HardBlockProgress progress = hardBlockAt(blockBreak.position);
         WrappedBlockState server = player.compensatedWorld.getServerBlock(blockBreak.position);
-        if (LegacySettings.get().speedMine) progress.updateDamage(server);
+        if (LegacySettings.get().speedMine && server.getGlobalId() == progress.blockId)
+            progress.maximumDamage = Math.max(progress.maximumDamage, finishDamage(server.getType(), progress.startSlot));
         long elapsed = System.currentTimeMillis() - progress.startedAt;
         // Only compensate for jitter observed on the acknowledged transaction clock.
         long transactionElapsed = TimeUnit.NANOSECONDS.toMillis(player.getPlayerClockAtLeast() - progress.transactionClock);

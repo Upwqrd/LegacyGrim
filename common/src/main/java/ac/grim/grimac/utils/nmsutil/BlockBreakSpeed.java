@@ -90,6 +90,10 @@ public class BlockBreakSpeed {
     }
 
     public static double getBlockDamage(GrimPlayer player, ItemStack tool, StateType block) {
+        return getBlockDamage(player, tool, block, false);
+    }
+
+    public static double getBlockDamage(GrimPlayer player, ItemStack tool, StateType block, boolean swappedAtFinish) {
         // GET destroy speed
         // Starts with itemstack get destroy speed
         ItemType toolType = tool.getType();
@@ -140,7 +144,7 @@ public class BlockBreakSpeed {
             toolSpeedData = getLegacyToolSpeedData(player, tool, block);
         }
 
-        final float speedMultiplier = getSpeedMultiplierFromToolData(player, tool, toolSpeedData);
+        final float speedMultiplier = getSpeedMultiplierFromToolData(player, tool, toolSpeedData, swappedAtFinish);
         // Zero or undefined speed never reaches vanilla's completion threshold.
         if (!(speedMultiplier > 0.0F)) return 0;
 
@@ -155,12 +159,16 @@ public class BlockBreakSpeed {
         return damage;
     }
 
-    private static float getSpeedMultiplierFromToolData(GrimPlayer player, ItemStack tool, ToolSpeedData data) {
+    private static float getSpeedMultiplierFromToolData(GrimPlayer player, ItemStack tool, ToolSpeedData data, boolean swappedAtFinish) {
         float speedMultiplier = data.speedMultiplier;
 
         if (speedMultiplier > 1.0f) {
-            if (player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_21) && PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_21)) {
-                speedMultiplier += (float) player.compensatedEntities.self.getAttributeValue(Attributes.MINING_EFFICIENCY);
+            boolean modern = player.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_21)
+                    && PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_21);
+            float efficiency = modern ? (float) player.compensatedEntities.self.getAttributeValue(Attributes.MINING_EFFICIENCY) : 0;
+            // A same-tick tool swap can reach FINISH before the new attribute arrives.
+            if (modern && (!swappedAtFinish || efficiency != 0)) {
+                speedMultiplier += efficiency;
             } else {
                 int digSpeed = tool.getEnchantmentLevel(EnchantmentTypes.BLOCK_EFFICIENCY);
                 if (digSpeed > 0) {

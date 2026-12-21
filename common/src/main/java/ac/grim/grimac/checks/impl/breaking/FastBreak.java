@@ -39,7 +39,7 @@ public class FastBreak extends Check implements BlockBreakListener, PacketReceiv
         super(player);
     }
 
-    private record Target(Vector3i position, int serverStateId, StateType clientType) {}
+    private record Target(Vector3i position, int serverStateId, StateType clientType, int startSlot) {}
     // The block the player is currently breaking
     private Target target;
     private boolean awaitingSwing;
@@ -119,7 +119,7 @@ public class FastBreak extends Check implements BlockBreakListener, PacketReceiv
             // From 1.14.4 onward an instant break leaves the client's previous mining position intact.
             if (!start.isInstant()) {
                 startBreak = now - (target == null ? 50 : 0);
-                target = new Target(blockBreak.position, blockBreak.block.getGlobalId(), type);
+                target = new Target(blockBreak.position, blockBreak.block.getGlobalId(), type, player.packetStateData.lastSlotSelected);
                 awaitingSwing = false;
                 maximumBlockDamage = start.damage();
             } else if (player.getClientVersion().isOlderThan(ClientVersion.V_1_14_4)) {
@@ -145,7 +145,7 @@ public class FastBreak extends Check implements BlockBreakListener, PacketReceiv
         StateType finishedType = observedType(blockBreak.block);
         if (finishedType.isAir()) return;
         if (finishedType != target.clientType) {
-            target = new Target(blockBreak.position, blockBreak.block.getGlobalId(), finishedType);
+            target = new Target(blockBreak.position, blockBreak.block.getGlobalId(), finishedType, target.startSlot);
         }
         // Keep the best damage from either block in the same mining window.
         scoreFinish(blockBreak);
@@ -163,7 +163,7 @@ public class FastBreak extends Check implements BlockBreakListener, PacketReceiv
     }
 
     private void scoreFinish(BlockBreak blockBreak) {
-        maximumBlockDamage = Math.max(maximumBlockDamage, currentDamage());
+        maximumBlockDamage = Math.max(maximumBlockDamage, mining.finishDamage(target.clientType, target.startSlot));
         double predictedTime = Math.ceil(1 / maximumBlockDamage) * 50;
         double realTime = System.currentTimeMillis() - startBreak;
         double diff = predictedTime - realTime;
