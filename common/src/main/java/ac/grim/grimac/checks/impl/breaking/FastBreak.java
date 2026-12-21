@@ -83,8 +83,10 @@ public class FastBreak extends Check implements BlockBreakListener, PreViaPacket
     private Vector3i rebreakPosition;
     private StateType rebreakBlock;
     private boolean finishedBreak;
+    private boolean instantStart;
 
     public void resetMiningState() {
+        instantStart = false;
         primaryHardBlock = secondaryHardBlock = null;
         targetBlockPosition = rebreakPosition = null;
         rebreakBlock = null;
@@ -123,6 +125,7 @@ public class FastBreak extends Check implements BlockBreakListener, PreViaPacket
 
     public void onAcceptedBreak(BlockBreak blockBreak) {
         if (blockBreak.action == DiggingAction.START_DIGGING) {
+            instantStart = false;
             WrappedBlockState serverBlock = player.compensatedWorld.getServerBlock(blockBreak.position);
             StateType server = serverBlock.getType();
             if (blockBreak.position.y < player.compensatedWorld.getMinHeight()
@@ -147,10 +150,24 @@ public class FastBreak extends Check implements BlockBreakListener, PreViaPacket
         }
     }
 
+    public boolean needsInstantStart(BlockBreak blockBreak) {
+        if (!instantStart || !blockBreak.position.equals(rebreakPosition) || player.gamemode != GameMode.SURVIVAL
+                || !shouldModifyPackets()) return false;
+        StateType type = blockBreak.block.getType();
+        // The server evaluates the actual tool on START, including a same-tick slot swap.
+        return !type.isAir() && allowsRebreak(type)
+                && player.compensatedWorld.getServerBlock(blockBreak.position).getType() == type;
+    }
+
     public void onBlockUpdate(Vector3i position, int blockId) {
         HardBlockProgress progress = hardBlockAt(position);
         if (progress != null && progress.blockId != blockId) forgetHardBlock(position);
-        if (position.equals(rebreakPosition) && blockId != 0) {
+        if (position.equals(rebreakPosition)) {
+            // Only authoritative updates reach this hook. Air before STOP indicates a break on START.
+            if (blockId == 0) {
+                if (!finishedBreak) instantStart = true;
+                return;
+            }
             StateType type = WrappedBlockState.getByGlobalId(blockId).getType();
             if (player.compensatedWorld.getBlock(position).getType() != type) rebreakBlock = type;
         }
