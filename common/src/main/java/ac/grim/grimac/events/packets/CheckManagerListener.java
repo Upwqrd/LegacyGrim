@@ -521,6 +521,8 @@ public class CheckManagerListener extends PacketListenerAbstract {
                 if (player.packetStateData.criticals.isDenied()) {
                     event.setCancelled(true);
                     player.onPacketCancel();
+                } else {
+                    forwardPacketCritical(event, flying);
                 }
                 return;
             }
@@ -735,6 +737,21 @@ public class CheckManagerListener extends PacketListenerAbstract {
             player.packetStateData.criticals.requestReset();
         }
         player.checkManager.onPacketSend(event);
+    }
+
+    static void forwardPacketCritical(PacketReceiveEvent event, WrapperPlayClientPlayerFlying flying) {
+        if (event.getServerVersion().isOlderThan(ServerVersion.V_26_3)) return;
+
+        // 26.3 rejects a second position packet before CLIENT_TICK_END. Only the
+        // already validated, rate-limited critical pair receives these boundaries.
+        // Replay after the PE decoder so synthetic boundaries are not Grim ticks.
+        Location location = flying.getLocation();
+        WrapperPlayClientPlayerFlying forwarded = new WrapperPlayClientPlayerFlying(true, false, flying.isOnGround(), flying.isHorizontalCollision(),
+                new Location(location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch()));
+        event.setCancelled(true);
+        event.getUser().receivePacketSilently(new WrapperPlayClientClientTickEnd());
+        event.getUser().receivePacketSilently(forwarded);
+        event.getUser().receivePacketSilently(new WrapperPlayClientClientTickEnd());
     }
 
     private static boolean isDuplicatePacket(@NotNull GrimPlayer player, @NotNull WrapperPlayClientPlayerFlying flying) {
