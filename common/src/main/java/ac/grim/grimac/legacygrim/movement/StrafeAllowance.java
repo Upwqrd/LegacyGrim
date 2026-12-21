@@ -14,12 +14,13 @@ import com.github.retrooper.packetevents.util.Vector3d;
 import java.util.List;
 
 public final class StrafeAllowance {
-    private boolean previousHop, enabled, hopping, onIce, landed, grounded, creditEnabled;
-    private double webMultiplier, previousSpeed, previousJumpSpeed, limit, iceSpeed;
+    private boolean afterDescent, previousHop, enabled, hopping, onIce, landed, grounded, creditEnabled;
+    private double jumpDrop, webMultiplier, previousSpeed, previousJumpSpeed, limit, iceSpeed;
     private double speedCredit, profileLimit, burstCeiling, carryCeiling, creditCeiling;
 
     public void reset() {
-        previousHop = enabled = landed = false;
+        afterDescent = previousHop = enabled = landed = false;
+        jumpDrop = 0;
         previousSpeed = previousJumpSpeed = iceSpeed = speedCredit = 0;
     }
 
@@ -52,18 +53,32 @@ public final class StrafeAllowance {
         creditEnabled = !onIce && !player.wasTouchingWater && !player.wasTouchingLava
                 && !StuckSpeed.isCobweb(player.stuckSpeedMultiplier);
         speedCredit = creditEnabled ? Math.min(speedCredit, creditCeiling) : 0;
-        hopping = !player.wasTouchingWater && !player.wasTouchingLava
+        jumpDrop = 0;
+        // A drop and a jump may arrive as a single displacement. Require the exact takeoff surface.
+        if (settings.reverseStep && creditEnabled && player.lastOnGround && !player.onGround
+                && player.actualMovement.getY() < 0 && !player.compensatedEntities.hasPotionEffect(PotionTypes.SLOW_FALLING)
+                && !player.compensatedEntities.hasPotionEffect(PotionTypes.JUMP_BOOST)) {
+            double drop = player.actualMovement.getY() - 0.42F;
+            if (drop >= -player.getAllowedStepHeight() - 1e-7
+                    && Math.abs(Collisions.collide(player, 0, drop - 0.001, 0).getY() - drop) < 1e-6)
+                jumpDrop = drop;
+        }
+        hopping = jumpDrop != 0 || !player.wasTouchingWater && !player.wasTouchingLava
                 && player.lastOnGround && !player.onGround && player.actualMovement.getY() > 0;
         if (hopping) iceSpeed = 0;
         else if (iceSpeed > 0) iceSpeed = previousHop ? airSpeed(base, iceSpeed, true) : iceSpeed * (158.0 / 159.0);
         if (hopping && (Math.abs(JumpPower.getJumpPower(player) - 0.42F) > 1e-6
-                || !landed && Collisions.isEmpty(player, player.boundingBox.copy().offset(0, -0.03, 0)))) {
+                || jumpDrop == 0 && !landed && Collisions.isEmpty(player, player.boundingBox.copy().offset(0, -0.03, 0)))) {
             reset();
             return;
         }
         limit = Math.max(iceSpeed, player.lastOnGround ? groundSpeed(base, hopping) : airSpeed(base, previousSpeed, previousHop));
         if (player.lastOnGround)
             limit = Math.max(limit, hopping ? Math.min(previousJumpSpeed * 1.535, base * (0.615615 / 0.2873)) : airSpeed(base, previousSpeed, previousHop));
+        if (jumpDrop != 0 || afterDescent && player.lastOnGround && creditEnabled && !hopping && settings.reverseStep) {
+            double carry = Math.min(base, previousSpeed) * 0.91F + Math.min(player.speed, base * (0.13 / 0.2873));
+            limit = Math.max(limit, Math.min(carryCeiling, carry + (jumpDrop != 0 ? 0.2 : 0)));
+        }
         profileLimit = limit;
         grounded = creditEnabled && player.onGround && !Collisions.isEmpty(player, player.boundingBox.copy().offset(
                 player.actualMovement.getX(), player.actualMovement.getY() - 0.03, player.actualMovement.getZ()));
@@ -93,7 +108,7 @@ public final class StrafeAllowance {
                 double boost = jump.isPresent() ? (jump.getAsInt() + 1) * 0.1F : 0;
                 double stuckY = vanilla.stuckSpeedMultiplier.getY();
                 movement.setY(Math.max((0.4 + boost) * stuckY,
-                        Math.min((0.42F + boost) * stuckY, player.actualMovement.getY())));
+                        Math.min((0.42F + boost) * stuckY, player.actualMovement.getY() - jumpDrop)));
                 source = vanilla.returnNewModified(movement, VectorData.VectorType.Jump);
                 if (vanilla.isJump()) candidates.add(source);
             }
@@ -104,6 +119,10 @@ public final class StrafeAllowance {
                 candidates.add(source.returnNewModified(movement.clone().setY(Math.max(-player.getAllowedStepHeight(),
                         player.actualMovement.getY())), VectorData.VectorType.Strafe));
         }
+    }
+
+    public double jumpDrop(VectorData candidate) {
+        return candidate.isJump() && !candidate.isKnockback() && !candidate.isExplosion() ? jumpDrop : 0;
     }
 
     public Vector3dm movement(VectorData candidate, Vector3dm physics, Vector3dm requested) {
@@ -127,11 +146,16 @@ public final class StrafeAllowance {
         previousSpeed = Math.min(onIce ? limit : profileLimit, predictedSpeed);
         boolean creditSafe = creditEnabled && !player.predictedVelocity.isKnockback() && !player.predictedVelocity.isExplosion()
                 && player.predictedVelocity.stuckSpeedMultiplier.getX() >= 1 && player.predictedVelocity.stuckSpeedMultiplier.getZ() >= 1;
+        // Decay from the speed actually paid for, without reusing the spent credit.
+        if (creditSafe && !player.onGround && predictedSpeed <= limit + 1e-7)
+            previousSpeed = Math.min(predictedSpeed, hopping ? carryCeiling : Math.max(profileLimit, burstCeiling));
         if (grounded && player.onGround && creditSafe && predictedSpeed > limit && predictedSpeed <= carryCeiling) previousSpeed = predictedSpeed;
         previousJumpSpeed = grounded && player.onGround && creditSafe && predictedSpeed <= carryCeiling ? predictedSpeed : previousSpeed;
         double spent = predictedSpeed <= limit + 1e-7 ? Math.max(0, predictedSpeed - profileLimit) : 0;
         speedCredit = creditSafe && predictedSpeed > player.getMovementThreshold()
                 ? Math.max(0, Math.min(creditCeiling, speedCredit + Math.max(0, profileLimit - predictedSpeed) - spent)) : 0;
+        afterDescent = creditSafe && player.onGround && player.predictedVelocity.vector.getY() < -0.5
+                && player.uncertaintyHandler.isStepMovement;
         previousHop = hopping;
     }
 

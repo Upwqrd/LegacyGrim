@@ -138,6 +138,10 @@ public class PredictionEngine {
             }
 
             Vector3dm realPrimaryPushMovement = primaryPushMovement;
+            if (clientVelAfterInput.vectorType == VectorData.VectorType.Strafe) {
+                double drop = player.strafeAllowance.jumpDrop(clientVelAfterInput);
+                if (drop != 0) primaryPushMovement = primaryPushMovement.clone().setY(primaryPushMovement.getY() + drop);
+            }
             WallCollision output = doSeekingWallCollisions(player, primaryPushMovement, originalClientVel, clientVelAfterInput);
             primaryPushMovement = output.input();
             Vector3dm outputVel = clampMovementToHardBorder(player, output.movement());

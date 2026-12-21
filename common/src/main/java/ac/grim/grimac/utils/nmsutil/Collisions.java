@@ -1,5 +1,6 @@
 package ac.grim.grimac.utils.nmsutil;
 
+import ac.grim.grimac.legacygrim.LegacySettings;
 import ac.grim.grimac.events.packets.PacketWorldBorder;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.predictionengine.blockeffects.BlockEffectsResolver;
@@ -92,8 +93,10 @@ public final class Collisions {
         double vanillaY = vanilla.movement().getY();
         double height = player.getAllowedStepHeight();
         if (data == null || data.isZeroPointZeroThree() || player.inVehicle() || height <= 0) return vanilla;
-        boolean landed = player.lastOnGround && player.verticalCollision && player.predictedVelocity != null
-                && player.predictedVelocity.lastVector != null && player.predictedVelocity.lastVector.vector.getY() < 0;
+        // MovementCheckRunner resets verticalCollision before prediction. Use the selected prior collision.
+        VectorData previous = player.predictedVelocity;
+        boolean landed = player.lastOnGround && previous != null && previous.lastVector != null
+                && previous.lastVector.vector.getY() < 0 && (player.verticalCollision || previous.vector.getY() == 0);
         double landingY = landed ? 0 : Math.min(0, vanillaY);
         double rise = player.actualMovement.getY() - landingY;
         if (rise > vanillaHeight && height > vanillaHeight && rise <= height + COLLISION_EPSILON
@@ -102,7 +105,16 @@ public final class Collisions {
             CollisionResult step = collide(player, desiredX, desiredY, desiredZ, clientVelY, data, height);
             return step.movement().distanceSquared(player.actualMovement) < vanilla.movement().distanceSquared(player.actualMovement) ? step : vanilla;
         }
-        if (!player.lastOnGround || desiredY > 0 || player.actualMovement.getY() >= Math.min(desiredY, vanillaY) || player.actualMovement.getY() < -height - COLLISION_EPSILON
+        double actualY = player.actualMovement.getY();
+        boolean leavingEdge = vanillaY == 0 && Math.abs(actualY - desiredY) < 1e-4;
+        boolean afterDrop = previous != null && previous.lastVector != null && previous.vector.getY() < -0.5
+                && previous.vector.getY() >= -height - COLLISION_EPSILON
+                && (previous.lastVector.vector.getY() > previous.vector.getY() + COLLISION_EPSILON
+                || previous.lastVector.vectorType == VectorData.VectorType.Strafe);
+        boolean ontoLedge = afterDrop && actualY == 0 && vanillaY < 0 && player.onGround;
+        if ((!player.lastOnGround && !afterDrop) || desiredY > 0 || actualY > 0 || actualY < -height - COLLISION_EPSILON
+                || (!ontoLedge && (actualY >= vanillaY || actualY >= desiredY && !leavingEdge))
+                || !LegacySettings.get().reverseStep
                 || !player.hasGravity || player.isFlying || player.isGliding || player.isClimbing || player.isSwimming
                 || player.wasTouchingWater || player.wasTouchingLava || data.stuckSpeedMultiplier.getY() < 1
                 || player.packetStateData.tryingToRiptide || player.compensatedEntities.hasPotionEffect(PotionTypes.LEVITATION)
@@ -111,14 +123,36 @@ public final class Collisions {
                 && player.getSetbackTeleportUtil().getRequiredSetBack().getTicksComplete() == 1) return vanilla;
         List<SimpleCollisionBox> boxes = new ArrayList<>();
         getCollisionBoxes(player, player.boundingBox.copy().expandToCoordinate(desiredX, -height - COLLISION_EPSILON, desiredZ), boxes, false);
-        Vector3dm horizontal = collideBoundingBoxLegacy(new Vector3dm(desiredX, 0, desiredZ), player.boundingBox, boxes, nonStupidityCombinations.get(0));
-        Vector3dm down = collideBoundingBoxLegacy(new Vector3dm(0, -height - COLLISION_EPSILON, 0),
-                player.boundingBox.copy().offset(horizontal.getX(), 0, horizontal.getZ()), boxes, nonStupidityCombinations.get(0));
-        if (down.getY() <= -height - COLLISION_EPSILON || down.getY() >= vanillaY) return vanilla;
-        Vector3dm step = horizontal.add(down);
+        Vector3dm step = vanilla.movement();
+        boolean downFirst = false;
+        // A corner can block one axis until the other clears the edge.
+        for (var order : nonStupidityCombinations) {
+            Vector3dm horizontal = collideBoundingBoxLegacy(new Vector3dm(desiredX, 0, desiredZ), player.boundingBox, boxes, order);
+            Vector3dm down = collideBoundingBoxLegacy(new Vector3dm(0, -height - COLLISION_EPSILON, 0),
+                    player.boundingBox.copy().offset(horizontal.getX(), 0, horizontal.getZ()), boxes, order);
+            if (ontoLedge ? down.getY() == 0 : down.getY() > -height - COLLISION_EPSILON && down.getY() < vanillaY) {
+                if (leavingEdge && desiredY > down.getY())
+                    down.setY(desiredY);
+                Vector3dm candidate = horizontal.add(down);
+                if (candidate.distanceSquared(player.actualMovement) < step.distanceSquared(player.actualMovement)) {
+                    step = candidate;
+                    downFirst = false;
+                }
+            }
+            if (ontoLedge) continue;
+            // ReverseStep can settle on the lower block before moving sideways.
+            Vector3dm candidate = collideBoundingBoxLegacy(new Vector3dm(desiredX, -height - COLLISION_EPSILON, desiredZ),
+                    player.boundingBox, boxes, order);
+            if (candidate.getY() > -height - COLLISION_EPSILON && candidate.getY() < vanillaY
+                    && candidate.distanceSquared(player.actualMovement) < step.distanceSquared(player.actualMovement)) {
+                step = candidate;
+                downFirst = true;
+            }
+            if (step.distanceSquared(player.actualMovement) < 1e-12) break;
+        }
         if (step.distanceSquared(player.actualMovement) >= vanilla.movement().distanceSquared(player.actualMovement)) return vanilla;
         BlockAndPositionPredicate cobweb = (block, x, y, z) -> block.getType() == StateTypes.COBWEB;
-        if (hasMaterial(player, player.boundingBox.copy().expand(-COLLISION_EPSILON), cobweb)
+        if (hasMaterial(player, player.boundingBox.copy().expandToCoordinate(0, downFirst ? step.getY() : 0, 0).expand(-COLLISION_EPSILON), cobweb)
                 || hasMaterial(player, player.boundingBox.copy().offset(step.getX(), 0, step.getZ())
                 .expandToCoordinate(0, step.getY(), 0).expand(-COLLISION_EPSILON), cobweb)) return vanilla;
         return new CollisionResult(step, true);
