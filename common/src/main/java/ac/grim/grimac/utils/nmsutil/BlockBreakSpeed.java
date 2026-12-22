@@ -167,7 +167,7 @@ public class BlockBreakSpeed {
                     && PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_21);
             float efficiency = modern ? (float) player.compensatedEntities.self.getAttributeValue(Attributes.MINING_EFFICIENCY) : 0;
             // A same-tick tool swap can reach FINISH before the new attribute arrives.
-            if (modern && (!swappedAtFinish || efficiency != 0)) {
+            if (modern && !swappedAtFinish) {
                 speedMultiplier += efficiency;
             } else {
                 int digSpeed = tool.getEnchantmentLevel(EnchantmentTypes.BLOCK_EFFICIENCY);
