@@ -19,9 +19,9 @@ public final class LegacySettings {
     public final double entitySpeed, webMultiplier, webVertical, strafeBase;
     public final boolean livingNoRotate, crystalNoRotate, crystalPlaceNoRotate, crystalSilentSwap;
     public final boolean blockSwapAttacks, pearlProtection, pushOut, blockEmbeddedActions;
-    public final boolean speedMine, instantRebreak;
+    public final boolean speedMine, instantRebreak, protectMovingCrystals;
     public final double crystalReach, rebreakHardness;
-    public final int blockLimit, crystalLimit, swapLimit, pushHeight, glideDelay;
+    public final int blockLimit, crystalLimit, swapLimit, pushHeight, glideDelay, pistonCooldownTicks;
     public final boolean criticalOnlyStanding;
     public final int criticalRate, criticalBurst;
 
@@ -47,6 +47,8 @@ public final class LegacySettings {
         crystalNoRotate = v.flag("allow-crystal-attacks-without-rotation");
         crystalPlaceNoRotate = v.flag("allow-crystal-placement-without-rotation");
         crystalReach = v.number("crystal-reach", 4.5, 0, 10);
+        protectMovingCrystals = config != null && config.getBooleanElse("legacygrim.experimental.protect-moving-crystals", false);
+        pistonCooldownTicks = v.integer("experimental.piston-push-cooldown-ticks", 20, 0, 100);
         blockSwapAttacks = v.flag("block-swap-tick-attacks");
         criticalOnlyStanding = v.flag("packet-criticals.only-standing");
         criticalRate = v.flag("packet-criticals.enabled") ? v.integer("packet-criticals.pairs-per-second", 20, 1, 100) : 0;

@@ -5,6 +5,8 @@ import ac.grim.grimac.platform.bukkit.events.BlockPhaseProtection;
 import ac.grim.grimac.platform.bukkit.events.BlockPlaceLimiter;
 import ac.grim.grimac.platform.bukkit.events.CrystalSwapGuard;
 import ac.grim.grimac.platform.bukkit.events.GlideSwapGuard;
+import ac.grim.grimac.platform.bukkit.events.MovingCrystalGuard;
+import ac.grim.grimac.platform.bukkit.events.PistonPlacement;
 import ac.grim.grimac.GrimExternalAPI;
 import ac.grim.grimac.api.GrimAPIProvider;
 import ac.grim.grimac.api.GrimAbstractAPI;
@@ -104,7 +106,9 @@ public final class GrimACBukkitLoaderPlugin extends JavaPlugin implements Platfo
         GrimAPI.INSTANCE.start();
         BlockPhaseProtection.start();
         Bukkit.getPluginManager().registerEvents(new BlockPlaceLimiter(), this);
+        Bukkit.getPluginManager().registerEvents(new PistonPlacement(), this);
         CrystalSwapGuard crystals = new CrystalSwapGuard();
+        Bukkit.getPluginManager().registerEvents(new MovingCrystalGuard(this), this);
         Bukkit.getPluginManager().registerEvents(crystals, this);
         if (Bukkit.getPluginManager().isPluginEnabled("FasterCrystals")) Bukkit.getPluginManager().registerEvents(crystals.fasterCrystalsListener(), this);
         GlideSwapGuard glideSwapGuard = new GlideSwapGuard();

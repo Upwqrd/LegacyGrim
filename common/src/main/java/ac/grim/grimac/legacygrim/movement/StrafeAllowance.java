@@ -14,12 +14,12 @@ import com.github.retrooper.packetevents.util.Vector3d;
 import java.util.List;
 
 public final class StrafeAllowance {
-    private boolean afterDescent, previousHop, enabled, hopping, onIce, landed, grounded, creditEnabled;
+    private boolean afterDescent, previousHop, enabled, hopping, onIce, landed, grounded, creditEnabled, glideLanding;
     private double jumpDrop, webMultiplier, previousSpeed, previousJumpSpeed, limit, iceSpeed;
     private double speedCredit, profileLimit, burstCeiling, carryCeiling, creditCeiling;
 
     public void reset() {
-        afterDescent = previousHop = enabled = landed = false;
+        afterDescent = previousHop = enabled = landed = glideLanding = false;
         jumpDrop = 0;
         previousSpeed = previousJumpSpeed = iceSpeed = speedCredit = 0;
     }
@@ -28,7 +28,7 @@ public final class StrafeAllowance {
         LegacySettings settings = LegacySettings.get();
         webMultiplier = settings.webMultiplier;
         enabled = settings.strafe && normalMovement && !player.inVehicle() && !player.isFlying && !player.isGliding
-                && !player.wasFlying && !player.wasGliding && !player.isClimbing
+                && !player.wasFlying && !player.isClimbing
                 && (!player.isSwimming || player.wasTouchingWater)
                 && (!player.isSneaking || StuckSpeed.isCobweb(player.stuckSpeedMultiplier))
                 && player.hasGravity
@@ -36,10 +36,11 @@ public final class StrafeAllowance {
                 && !player.packetStateData.tryingToRiptide
                 && !player.compensatedEntities.hasPotionEffect(PotionTypes.LEVITATION)
                 && finite(player.actualMovement);
-        if (!enabled) {
+        if (!enabled || player.wasGliding && !walkingAfterGlide(player)) {
             reset();
             return;
         }
+        glideLanding = player.wasGliding;
         double base = settings.strafeBase;
         var speed = player.compensatedEntities.getPotionLevelForPlayer(PotionTypes.SPEED);
         var slowness = player.compensatedEntities.getPotionLevelForPlayer(PotionTypes.SLOWNESS);
@@ -50,7 +51,7 @@ public final class StrafeAllowance {
         burstCeiling = airSpeed(base, groundSpeed(base, true), true);
         carryCeiling = base * (0.615615 / 0.2873);
         creditCeiling = Math.max(0, burstCeiling - base);
-        creditEnabled = !onIce && !player.wasTouchingWater && !player.wasTouchingLava
+        creditEnabled = !glideLanding && !onIce && !player.wasTouchingWater && !player.wasTouchingLava
                 && !StuckSpeed.isCobweb(player.stuckSpeedMultiplier);
         speedCredit = creditEnabled ? Math.min(speedCredit, creditCeiling) : 0;
         jumpDrop = 0;
@@ -65,7 +66,7 @@ public final class StrafeAllowance {
         }
         hopping = jumpDrop != 0 || !player.wasTouchingWater && !player.wasTouchingLava
                 && player.lastOnGround && !player.onGround && player.actualMovement.getY() > 0;
-        if (hopping) iceSpeed = 0;
+        if (hopping || glideLanding) iceSpeed = 0;
         else if (iceSpeed > 0) iceSpeed = previousHop ? airSpeed(base, iceSpeed, true) : iceSpeed * (158.0 / 159.0);
         if (hopping && (Math.abs(JumpPower.getJumpPower(player) - 0.42F) > 1e-6
                 || jumpDrop == 0 && !landed && Collisions.isEmpty(player, player.boundingBox.copy().offset(0, -0.03, 0)))) {
@@ -79,6 +80,7 @@ public final class StrafeAllowance {
             double carry = Math.min(base, previousSpeed) * 0.91F + Math.min(player.speed, base * (0.13 / 0.2873));
             limit = Math.max(limit, Math.min(carryCeiling, carry + (jumpDrop != 0 ? 0.2 : 0)));
         }
+        if (glideLanding) limit = groundSpeed(base, false);
         profileLimit = limit;
         grounded = creditEnabled && player.onGround && !Collisions.isEmpty(player, player.boundingBox.copy().offset(
                 player.actualMovement.getX(), player.actualMovement.getY() - 0.03, player.actualMovement.getZ()));
@@ -98,6 +100,7 @@ public final class StrafeAllowance {
                     || vanilla.isFlipSneaking() || !finite(vanilla.vector)
                     || vanilla.input == null
                     || vanilla.input.lengthSquared() == 0 && !player.supportsEndTickPreVia()) continue;
+            if (glideLanding && (vanilla.isKnockback() || vanilla.isExplosion() || vanilla.isJump() || onIce)) continue;
             if (onIce && !vanilla.isKnockback() && !vanilla.isExplosion())
                 limit = Math.max(limit, Math.hypot(vanilla.vector.getX(), vanilla.vector.getZ()));
             Vector3dm movement = vanilla.vector.clone();
@@ -121,6 +124,17 @@ public final class StrafeAllowance {
         }
     }
 
+    private static boolean walkingAfterGlide(GrimPlayer player) {
+        if ((!player.lastOnGround && !player.onGround) || player.actualMovement.getY() != 0
+                || player.wasTouchingWater || player.wasTouchingLava || StuckSpeed.isCobweb(player.stuckSpeedMultiplier)) return false;
+        // Check only the soles: contact with a wall is not a landing.
+        var feet = player.boundingBox.copy();
+        feet.maxY = feet.minY;
+        feet.minY -= 0.001;
+        return !Collisions.isEmpty(player, feet) && !Collisions.isEmpty(player, feet.offset(
+                player.actualMovement.getX(), 0, player.actualMovement.getZ()));
+    }
+
     public double jumpDrop(VectorData candidate) {
         return candidate.isJump() && !candidate.isKnockback() && !candidate.isExplosion() ? jumpDrop : 0;
     }
@@ -132,7 +146,7 @@ public final class StrafeAllowance {
         if (candidate.lastVector != null && candidate.lastVector.vectorType == VectorData.VectorType.FastWeb)
             slowdown = webMultiplier;
         double cap = candidateLimit * Math.max(0, Math.min(1, slowdown));
-        if (!candidate.isKnockback() && !candidate.isExplosion())
+        if (!glideLanding && !candidate.isKnockback() && !candidate.isExplosion())
             cap = Math.max(cap, Math.hypot(physics.getX(), physics.getZ()));
         return boundedMovement(physics, requested, cap);
     }

@@ -316,6 +316,11 @@ legacygrim:
     allow-crystal-placement-without-rotation: true
     # Extra reach up to this distance in blocks. 0 keeps normal reach.
     crystal-reach: 4.5
+    experimental:
+        # Block player attacks while a piston is pushing an end crystal.
+        protect-moving-crystals: false
+        # After pushing a crystal, the piston owner must wait this many ticks to place another piston. 0 disables the delay.
+        piston-push-cooldown-ticks: 20
     # Allow placement on the slot change tick.
     AllowCrystalSilentSwap: true
     # Placements per second across both hands. 0 disables this limit.
