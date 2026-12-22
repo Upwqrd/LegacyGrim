@@ -458,19 +458,14 @@ public class SetbackTeleportUtil extends GrimProcessor implements PostPrediction
         );
         pendingTeleports.add(data);
 
-        Vector3d safePosition = new Vector3d(position.getX(), position.getY(), position.getZ());
-
-        // We must convert relative teleports to avoid them becoming client controlled in the case of setback
-        if (flags.has(RelativeFlag.X)) {
-            safePosition = safePosition.withX(safePosition.getX() + lastKnownGoodPosition.pos.getX());
-        }
-
-        if (flags.has(RelativeFlag.Y)) {
-            safePosition = safePosition.withY(safePosition.getY() + lastKnownGoodPosition.pos.getY());
-        }
-
-        if (flags.has(RelativeFlag.Z)) {
-            safePosition = safePosition.withZ(safePosition.getZ() + lastKnownGoodPosition.pos.getZ());
+        // After respawn the first relative teleport has no previous setback target.
+        // Snapshot the same origin as checkTeleportQueue, then chain from the safe target.
+        SetbackPosWithVector previous = lastKnownGoodPosition;
+        Vector3d safePosition = data.getLocation();
+        if (data.isRelativePos()) {
+            Vector3d base = previous == null ? new Vector3d(player.x, player.y, player.z) : previous.pos;
+            safePosition = safePosition.add(data.isRelativeX() ? base.x : 0,
+                    data.isRelativeY() ? base.y : 0, data.isRelativeZ() ? base.z : 0);
         }
 
         data = new TeleportData(safePosition, 0, 0, velocity, RelativeFlag.YAW.or(RelativeFlag.PITCH), transaction, teleportId);

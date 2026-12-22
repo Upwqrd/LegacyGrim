@@ -39,15 +39,16 @@ public class PacketServerTeleport extends PacketListenerAbstract {
             // This is the first packet sent to the client which we need to track
             if (player.getSetbackTeleportUtil().getRequiredSetBack() == null) {
                 // Player teleport event gets called AFTER player join event
-                player.x = teleport.getX();
-                player.y = teleport.getY();
-                player.z = teleport.getZ();
+                // Relative axes still need their pre-teleport origin when the client confirms.
+                if (!teleport.isRelativeFlag(RelativeFlag.X)) player.x = posX;
+                if (!teleport.isRelativeFlag(RelativeFlag.Y)) player.y = posY;
+                if (!teleport.isRelativeFlag(RelativeFlag.Z)) player.z = posZ;
                 player.yaw = teleport.getYaw();
                 player.pitch = teleport.getPitch();
 
-                player.lastX = teleport.getX();
-                player.lastY = teleport.getY();
-                player.lastZ = teleport.getZ();
+                player.lastX = player.x;
+                player.lastY = player.y;
+                player.lastZ = player.z;
                 player.lastYaw = teleport.getYaw();
                 player.lastPitch = teleport.getPitch();
 
