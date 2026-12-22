@@ -517,12 +517,16 @@ public class CheckManagerListener extends PacketListenerAbstract {
             teleportData = !TELEPORT_CONTAINS_POSITION && flying.hasPositionChanged() && flying.hasRotationChanged() ? player.getSetbackTeleportUtil().checkTeleportQueue(position.getX(), position.getY(), position.getZ(), location.getYaw(), location.getPitch()) : new TeleportAcceptData();
             player.packetStateData.lastPacketWasTeleport = teleportData.isTeleport();
 
-            if (player.packetStateData.criticals.matches(player, flying)) {
-                if (player.packetStateData.criticals.isDenied()) {
+            var criticals = player.packetStateData.criticals;
+            if (criticals.matches(player, flying)) {
+                if (criticals.isDenied()) {
                     event.setCancelled(true);
                     player.onPacketCancel();
+                } else if (criticals.isRisePending()) {
+                    // Hold the rise until the return passes the standing check as well.
+                    event.setCancelled(true);
                 } else {
-                    forwardPacketCritical(event, flying);
+                    forwardPacketCritical(event, criticals.risePacket(), flying);
                 }
                 return;
             }
@@ -739,8 +743,11 @@ public class CheckManagerListener extends PacketListenerAbstract {
         player.checkManager.onPacketSend(event);
     }
 
-    static void forwardPacketCritical(PacketReceiveEvent event, WrapperPlayClientPlayerFlying flying) {
-        if (event.getServerVersion().isOlderThan(ServerVersion.V_26_3)) return;
+    private static void forwardPacketCritical(PacketReceiveEvent event, WrapperPlayClientPlayerFlying rise, WrapperPlayClientPlayerFlying flying) {
+        if (event.getServerVersion().isOlderThan(ServerVersion.V_26_3)) {
+            event.getUser().receivePacketSilently(rise);
+            return; // The original return packet follows the rise.
+        }
 
         // 26.3 rejects a second position packet before CLIENT_TICK_END. Only the
         // already validated, rate-limited critical pair receives these boundaries.
@@ -749,6 +756,8 @@ public class CheckManagerListener extends PacketListenerAbstract {
         WrapperPlayClientPlayerFlying forwarded = new WrapperPlayClientPlayerFlying(true, false, flying.isOnGround(), flying.isHorizontalCollision(),
                 new Location(location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch()));
         event.setCancelled(true);
+        event.getUser().receivePacketSilently(new WrapperPlayClientClientTickEnd());
+        event.getUser().receivePacketSilently(rise);
         event.getUser().receivePacketSilently(new WrapperPlayClientClientTickEnd());
         event.getUser().receivePacketSilently(forwarded);
         event.getUser().receivePacketSilently(new WrapperPlayClientClientTickEnd());

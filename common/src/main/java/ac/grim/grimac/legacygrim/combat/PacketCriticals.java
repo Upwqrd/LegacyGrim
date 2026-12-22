@@ -5,12 +5,15 @@ import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.collisions.datatypes.SimpleCollisionBox;
 import ac.grim.grimac.utils.nmsutil.Collisions;
 import com.github.retrooper.packetevents.protocol.potion.PotionTypes;
+import com.github.retrooper.packetevents.protocol.world.Location;
 import com.github.retrooper.packetevents.util.Vector3d;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
 
 // Per-player state. Only the reset request may come from another thread.
 public final class PacketCriticals {
     private boolean risePending, denied;
+    private Vector3d risePosition;
+    private boolean riseHorizontalCollision;
     private volatile boolean resetRequested;
     private long lastRefill;
     private long budget;
@@ -40,6 +43,15 @@ public final class PacketCriticals {
         return denied;
     }
 
+    public boolean isRisePending() {
+        return risePending;
+    }
+
+    public WrapperPlayClientPlayerFlying risePacket() {
+        return new WrapperPlayClientPlayerFlying(true, false, false, riseHorizontalCollision,
+                new Location(risePosition.x, risePosition.y, risePosition.z, 0, 0));
+    }
+
     public boolean matches(GrimPlayer player, WrapperPlayClientPlayerFlying flying) {
         if (resetRequested) {
             resetRequested = false;
@@ -50,7 +62,7 @@ public final class PacketCriticals {
         LegacySettings settings = LegacySettings.get();
         if (settings.criticalRate == 0) return false;
         if (!flying.hasPositionChanged() || flying.hasRotationChanged() || flying.isOnGround()
-                || player.packetStateData.lastPacketWasTeleport || !player.onGround || !player.hasGravity
+                || player.packetStateData.lastPacketWasTeleport || !grounded(player) || !player.hasGravity
                 || player.inVehicle() || player.isFlying || player.isGliding || player.isClimbing || player.isSwimming
                 || player.wasTouchingWater || player.wasTouchingLava || player.packetStateData.tryingToRiptide
                 || player.clientVelocity.getY() > 0 || player.compensatedEntities.hasPotionEffect(PotionTypes.LEVITATION)
@@ -69,7 +81,16 @@ public final class PacketCriticals {
         boolean moved = player.packetStateData.didLastMovementIncludePosition && (player.x != player.lastX || player.z != player.lastZ);
         denied = (settings.criticalOnlyStanding && (moved || player.packetStateData.knownInput.moving()))
                 || !tryConsume(System.nanoTime(), settings.criticalRate, settings.criticalBurst);
+        risePosition = position;
+        riseHorizontalCollision = flying.isHorizontalCollision();
         risePending = true;
         return true;
+    }
+
+    private static boolean grounded(GrimPlayer player) {
+        // A ground-only update after teleport can precede the next position prediction.
+        // The rise still requires a solid surface directly under the player's feet.
+        return player.onGround || player.lastOnGround && player.clientClaimsLastOnGround
+                && player.packetStateData.packetPlayerOnGround && player.uncertaintyHandler.onGroundUncertain;
     }
 }
