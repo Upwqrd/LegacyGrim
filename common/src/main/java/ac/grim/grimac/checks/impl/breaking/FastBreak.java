@@ -11,7 +11,6 @@ import ac.grim.grimac.legacygrim.mining.SpeedMine;
 import ac.grim.grimac.player.GrimPlayer;
 import ac.grim.grimac.utils.anticheat.update.BlockBreak;
 import ac.grim.grimac.utils.math.GrimMath;
-import ac.grim.grimac.utils.nmsutil.BlockBreakSpeed;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.player.DiggingAction;
@@ -163,7 +162,7 @@ public class FastBreak extends Check implements BlockBreakListener, PacketReceiv
     }
 
     private void scoreFinish(BlockBreak blockBreak) {
-        maximumBlockDamage = Math.max(maximumBlockDamage, mining.finishDamage(target.clientType, target.startSlot));
+        maximumBlockDamage = Math.max(maximumBlockDamage, mining.damage(target.clientType));
         double predictedTime = Math.ceil(1 / maximumBlockDamage) * 50;
         double realTime = System.currentTimeMillis() - startBreak;
         double diff = predictedTime - realTime;
@@ -217,7 +216,7 @@ public class FastBreak extends Check implements BlockBreakListener, PacketReceiv
     }
 
     private double currentDamage() {
-        return BlockBreakSpeed.getBlockDamage(player, player.inventory.getHeldItem(), target.clientType);
+        return mining.damage(target.clientType);
     }
 
     private void clampBalance() {

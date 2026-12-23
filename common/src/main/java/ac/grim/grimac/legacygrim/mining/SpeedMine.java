@@ -28,7 +28,6 @@ public final class SpeedMine {
     private final class HardBlockProgress {
         final Vector3i position;
         final int blockId;
-        final int startSlot = player.packetStateData.lastSlotSelected;
         final long startedAt = System.currentTimeMillis() - 50;
         final long transactionClock = player.getPlayerClockAtLeast();
         double maximumDamage;
@@ -36,12 +35,12 @@ public final class SpeedMine {
         HardBlockProgress(Vector3i position, WrappedBlockState block) {
             this.position = position;
             blockId = block.getGlobalId();
-            maximumDamage = BlockBreakSpeed.getBlockDamage(player, block);
+            maximumDamage = damage(block.getType());
         }
 
         void updateDamage(WrappedBlockState block) {
             if (block.getGlobalId() == blockId)
-                maximumDamage = Math.max(maximumDamage, BlockBreakSpeed.getBlockDamage(player, block));
+                maximumDamage = Math.max(maximumDamage, damage(block.getType()));
         }
     }
 
@@ -178,9 +177,8 @@ public final class SpeedMine {
             primaryHardBlock.updateDamage(player.compensatedWorld.getServerBlock(target));
     }
 
-    public double finishDamage(StateType type, int startSlot) {
-        boolean swapped = LegacySettings.get().speedMine && startSlot != player.packetStateData.lastSlotSelected;
-        return BlockBreakSpeed.getBlockDamage(player, player.inventory.getHeldItem(), type, swapped);
+    public double damage(StateType type) {
+        return BlockBreakSpeed.getBlockDamage(player, player.inventory.getHeldItem(), type, LegacySettings.get().speedMine);
     }
 
     public double earlyFinishMillis(BlockBreak blockBreak) {
@@ -188,7 +186,7 @@ public final class SpeedMine {
         HardBlockProgress progress = hardBlockAt(blockBreak.position);
         WrappedBlockState server = player.compensatedWorld.getServerBlock(blockBreak.position);
         if (LegacySettings.get().speedMine && server.getGlobalId() == progress.blockId)
-            progress.maximumDamage = Math.max(progress.maximumDamage, finishDamage(server.getType(), progress.startSlot));
+            progress.maximumDamage = Math.max(progress.maximumDamage, damage(server.getType()));
         long elapsed = System.currentTimeMillis() - progress.startedAt;
         // Only compensate for jitter observed on the acknowledged transaction clock.
         long transactionElapsed = TimeUnit.NANOSECONDS.toMillis(player.getPlayerClockAtLeast() - progress.transactionClock);
