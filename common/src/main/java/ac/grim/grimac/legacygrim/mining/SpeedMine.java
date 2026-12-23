@@ -28,19 +28,28 @@ public final class SpeedMine {
     private final class HardBlockProgress {
         final Vector3i position;
         final int blockId;
-        final long startedAt = System.currentTimeMillis() - 50;
-        final long transactionClock = player.getPlayerClockAtLeast();
+        long startedAt;
+        long transactionClock;
+        boolean paused;
         double maximumDamage;
 
         HardBlockProgress(Vector3i position, WrappedBlockState block) {
             this.position = position;
             blockId = block.getGlobalId();
+            restart(block);
+        }
+
+        void restart(WrappedBlockState block) {
+            startedAt = System.currentTimeMillis() - 50;
+            transactionClock = player.getPlayerClockAtLeast();
             maximumDamage = damage(block.getType());
+            paused = false;
         }
 
         void updateDamage(WrappedBlockState block) {
-            if (block.getGlobalId() == blockId)
-                maximumDamage = Math.max(maximumDamage, damage(block.getType()));
+            if (block.getGlobalId() != blockId) return;
+            if (paused) restart(block);
+            else maximumDamage = Math.max(maximumDamage, damage(block.getType()));
         }
     }
 
@@ -107,6 +116,9 @@ public final class SpeedMine {
                     secondaryHardBlock = LegacySettings.get().speedMine ? primaryHardBlock : null;
                 primaryHardBlock = new HardBlockProgress(blockBreak.position, miningBlock);
             }
+        } else if (blockBreak.action == DiggingAction.CANCELLED_DIGGING) {
+            HardBlockProgress progress = hardBlockAt(blockBreak.position);
+            if (progress != null) progress.paused = true;
         } else if (blockBreak.action == DiggingAction.FINISHED_DIGGING) {
             boolean hard = forgetHardBlock(blockBreak.position);
             if (blockBreak.position.equals(rebreakPosition)) {
@@ -148,7 +160,7 @@ public final class SpeedMine {
 
     public boolean hasHardBlockProgress(BlockBreak blockBreak) {
         HardBlockProgress progress = hardBlockAt(blockBreak.position);
-        return progress != null && (progress == primaryHardBlock || LegacySettings.get().speedMine)
+        return progress != null && !progress.paused && (progress == primaryHardBlock || LegacySettings.get().speedMine)
                 && progress.blockId == player.compensatedWorld.getServerBlock(blockBreak.position).getGlobalId()
                 && (blockBreak.block.getType().isAir() || progress.blockId == blockBreak.block.getGlobalId());
     }
@@ -173,8 +185,9 @@ public final class SpeedMine {
     }
 
     public void updateDamage(Vector3i target) {
-        if (primaryHardBlock != null && primaryHardBlock.position.equals(target))
-            primaryHardBlock.updateDamage(player.compensatedWorld.getServerBlock(target));
+        HardBlockProgress progress = hardBlockAt(target);
+        if (progress != null)
+            progress.updateDamage(player.compensatedWorld.getServerBlock(target));
     }
 
     public double damage(StateType type) {
