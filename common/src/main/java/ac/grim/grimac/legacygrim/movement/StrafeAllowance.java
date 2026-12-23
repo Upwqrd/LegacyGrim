@@ -14,13 +14,33 @@ import com.github.retrooper.packetevents.util.Vector3d;
 import java.util.List;
 
 public final class StrafeAllowance {
+    private static final double FLAT_Y_TOLERANCE = 0.001;
+    private int flatTicks;
+    private int airSlowTicks;
+    private double resumeSpeed;
     private boolean afterDescent, previousHop, enabled, hopping, onIce, landed, grounded, creditEnabled, glideLanding;
     private double jumpDrop, webMultiplier, previousSpeed, previousJumpSpeed, limit, iceSpeed;
     private double speedCredit, profileLimit, burstCeiling, carryCeiling, creditCeiling;
     private Vector3dm glideStep;
+    private boolean verticalDrop, missedPosition;
+    private double takeoffLimit, splitLimit;
+
+    public void onTimerCancel() {
+        missedPosition = verticalDrop;
+    }
 
     public void reset() {
+        reset(false);
+    }
+
+    public void reset(boolean setback) {
+        // A correction during sustained ground movement must not grant another startup burst.
+        flatTicks = setback && flatTicks >= 5 ? 7 : 0;
+        airSlowTicks = 0;
+        resumeSpeed = 0;
         glideStep = null;
+        verticalDrop = missedPosition = false;
+        takeoffLimit = splitLimit = 0;
         afterDescent = previousHop = enabled = landed = glideLanding = false;
         jumpDrop = 0;
         previousSpeed = previousJumpSpeed = iceSpeed = speedCredit = 0;
@@ -101,6 +121,29 @@ public final class StrafeAllowance {
         grounded = creditEnabled && player.onGround && !Collisions.isEmpty(player, player.boundingBox.copy().offset(
                 player.actualMovement.getX(), player.actualMovement.getY() - 0.03, player.actualMovement.getZ()));
         if (creditEnabled) limit = Math.max(limit, Math.min(hopping ? carryCeiling : burstCeiling, limit + speedCredit));
+        if (creditEnabled && !player.lastOnGround && airSlowTicks >= 3 && airSlowTicks <= 10)
+            limit = Math.max(limit, resumeSpeed);
+        // Keep the first five flat steps for Strafe startup, then taper over three ticks.
+        if (flatTicks >= 5 && grounded && player.lastOnGround && Math.abs(player.actualMovement.getY()) <= FLAT_Y_TOLERANCE) {
+            // 21.5 km/h at the default base, scaled with the configured speed and effects.
+            double steady = base * (21.5 / 72.0 / 0.2873);
+            double cap = steady + (groundSpeed(base, false) - steady) * (7 - flatTicks) / 3.0;
+            limit = Math.max(iceSpeed, Math.min(limit, cap));
+            profileLimit = Math.min(profileLimit, limit);
+            // A slower run can pay for one Strafe startup step before takeoff.
+            if (previousSpeed <= base + 1e-4 && limit < groundSpeed(base, false))
+                limit = Math.min(groundSpeed(base, false), limit + speedCredit);
+        }
+        // Recorded low hop, clipped hop and full step. Collisions still have to resolve the actual rise.
+        double rise = player.actualMovement.getY();
+        takeoffLimit = hopping && creditEnabled && (Math.abs(rise - 0.4F) < 1e-7
+                || Math.abs(rise - 0.2) < 1e-7 || rise == 1 && player.getAllowedStepHeight() >= 1)
+                ? carryCeiling : 0;
+        // A cancelled position can combine two horizontal steps after a purely vertical drop.
+        splitLimit = missedPosition && settings.reverseStep && grounded && player.lastOnGround
+                && player.actualMovement.getY() == 0 && !Collisions.isEmpty(player, player.boundingBox.copy().offset(0, -0.03, 0))
+                ? 2 * groundSpeed(base, false) : 0;
+        verticalDrop = missedPosition = false;
         boolean reverseStep = settings.reverseStep && player.lastOnGround && !player.onGround && creditEnabled
                 && player.getAllowedStepHeight() > 0 && player.actualMovement.getY() < 0;
         if (reverseStep) {
@@ -170,6 +213,8 @@ public final class StrafeAllowance {
         double slowdown = Math.min(candidate.stuckSpeedMultiplier.getX(), candidate.stuckSpeedMultiplier.getZ());
         if (candidate.lastVector != null && candidate.lastVector.vectorType == VectorData.VectorType.FastWeb)
             slowdown = webMultiplier;
+        if (!candidate.isKnockback() && !candidate.isExplosion() && slowdown >= 1)
+            candidateLimit = Math.max(candidateLimit, candidate.isJump() ? takeoffLimit : splitLimit);
         double cap = candidateLimit * Math.max(0, Math.min(1, slowdown));
         if (!glideLanding && !candidate.isKnockback() && !candidate.isExplosion())
             cap = Math.max(cap, Math.hypot(physics.getX(), physics.getZ()));
@@ -186,10 +231,26 @@ public final class StrafeAllowance {
         landed = player.onGround && player.verticalCollision && player.predictedVelocity.lastVector != null
                 && player.predictedVelocity.lastVector.vector.getY() < 0;
         double predictedSpeed = Math.hypot(player.predictedVelocity.vector.getX(), player.predictedVelocity.vector.getZ());
+        if (splitLimit > 0 && predictedSpeed > limit && predictedSpeed <= splitLimit + 1e-7
+                && player.predictedVelocity.lastVector != null && player.predictedVelocity.lastVector.vectorType == VectorData.VectorType.Strafe
+                && !player.predictedVelocity.isKnockback() && !player.predictedVelocity.isExplosion()) {
+            // Carry only one horizontal step into the next prediction.
+            predictedSpeed *= 0.5;
+            player.clientVelocity.setX(player.clientVelocity.getX() * 0.5).setZ(player.clientVelocity.getZ() * 0.5);
+        }
         iceSpeed = Math.min(onIce ? limit : iceSpeed, predictedSpeed);
-        previousSpeed = Math.min(onIce ? limit : profileLimit, predictedSpeed);
         boolean creditSafe = creditEnabled && !player.predictedVelocity.isKnockback() && !player.predictedVelocity.isExplosion()
                 && player.predictedVelocity.stuckSpeedMultiplier.getX() >= 1 && player.predictedVelocity.stuckSpeedMultiplier.getZ() >= 1;
+        // OpenZio pauses its Strafe decay while ordinary air friction slows the player.
+        double airInput = predictedSpeed - previousSpeed * 0.91F;
+        if (creditSafe && !player.onGround && !player.lastOnGround && iceSpeed == 0
+                && predictedSpeed < previousSpeed && predictedSpeed < profileLimit
+                && (previousHop || airInput >= 0 && airInput <= 0.026F)) {
+            if (airSlowTicks++ == 0) resumeSpeed = profileLimit;
+        } else {
+            airSlowTicks = 0;
+        }
+        previousSpeed = Math.min(onIce ? limit : profileLimit, predictedSpeed);
         // Decay from the speed actually paid for, without reusing the spent credit.
         if (creditSafe && !player.onGround && predictedSpeed <= limit + 1e-7)
             previousSpeed = Math.min(predictedSpeed, hopping ? carryCeiling : Math.max(profileLimit, burstCeiling));
@@ -200,6 +261,17 @@ public final class StrafeAllowance {
                 ? Math.max(0, Math.min(creditCeiling, speedCredit + Math.max(0, profileLimit - predictedSpeed) - spent)) : 0;
         afterDescent = creditSafe && player.onGround && player.predictedVelocity.vector.getY() < -0.5
                 && player.uncertaintyHandler.isStepMovement;
+        if (takeoffLimit > 0 && creditSafe && predictedSpeed > profileLimit && predictedSpeed <= takeoffLimit + 1e-7) {
+            // The higher takeoff spends any saved speed and cannot raise the subsequent air cap.
+            previousSpeed = Math.min(previousSpeed, profileLimit);
+            speedCredit = 0;
+        }
+        verticalDrop = afterDescent && grounded && predictedSpeed == 0 && player.predictedVelocity.vector.getY() == -1
+                && player.actualMovement.distanceSquared(player.predictedVelocity.vector) < 1e-12;
+        flatTicks = grounded && player.onGround && player.lastOnGround && (creditSafe || player.predictedVelocity.isSetbackKb(player))
+                && Math.abs(player.predictedVelocity.vector.getY()) <= FLAT_Y_TOLERANCE
+                && predictedSpeed > player.getMovementThreshold()
+                ? Math.min(7, flatTicks + 1) : 0;
         previousHop = hopping;
     }
 

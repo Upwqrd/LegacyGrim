@@ -151,7 +151,7 @@ public class MovementCheckRunner extends GrimProcessor {
 
         player.uncertaintyHandler.lastTeleportTicks.reset();
         player.getElytraControl().reset();
-        player.strafeAllowance.reset();
+        player.strafeAllowance.reset(update.getSetback() != null);
         player.fireworks.possibleVelocities.clear();
 
         // Teleports OVERRIDE explosions and knockback
