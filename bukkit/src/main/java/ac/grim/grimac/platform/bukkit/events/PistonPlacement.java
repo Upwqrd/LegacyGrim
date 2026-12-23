@@ -17,14 +17,16 @@ public final class PistonPlacement implements Listener {
         if (!(block.getBlockData() instanceof Piston piston) || piston.isExtended()) return;
 
         var eyes = event.getPlayer().getEyeLocation().toVector();
-        var support = event.getBlockAgainst().getLocation().toVector().add(new Vector(.5, .5, .5));
+        var against = event.getBlockAgainst();
+        if (against == null) return;
+        var support = against.getLocation().toVector().add(new Vector(.5, .5, .5));
         var facing = piston.getFacing();
         // Any click in the support cube can shift two axis projections by 0.5 each.
         var offset = eyes.subtract(support);
         if (offset.dot(facing.getDirection()) + 1.1 >= offset.dot(nearest(offset).getDirection())) return;
 
         // Aim at the shared face, or the block center for a replaceable block.
-        var face = event.getBlockAgainst().getFace(block);
+        var face = against.getFace(block);
         if (face == null) return;
         piston.setFacing(nearest(offset.subtract(face.getDirection().multiply(.5))));
         block.setBlockData(piston, false);
