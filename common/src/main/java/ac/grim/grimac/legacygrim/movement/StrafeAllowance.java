@@ -17,8 +17,10 @@ public final class StrafeAllowance {
     private boolean afterDescent, previousHop, enabled, hopping, onIce, landed, grounded, creditEnabled, glideLanding;
     private double jumpDrop, webMultiplier, previousSpeed, previousJumpSpeed, limit, iceSpeed;
     private double speedCredit, profileLimit, burstCeiling, carryCeiling, creditCeiling;
+    private Vector3dm glideStep;
 
     public void reset() {
+        glideStep = null;
         afterDescent = previousHop = enabled = landed = glideLanding = false;
         jumpDrop = 0;
         previousSpeed = previousJumpSpeed = iceSpeed = speedCredit = 0;
@@ -36,8 +38,16 @@ public final class StrafeAllowance {
                 && !player.packetStateData.tryingToRiptide
                 && !player.compensatedEntities.hasPotionEffect(PotionTypes.LEVITATION)
                 && finite(player.actualMovement);
-        if (!enabled || player.wasGliding && !walkingAfterGlide(player)) {
+        if (!enabled) {
             reset();
+            // Only a downward landing followed by a non-accelerating step can seed the exit.
+            if (player.isGliding && player.lastOnGround && !player.inVehicle() && !player.isFlying
+                    && player.predictedVelocity != null && player.predictedVelocity.vector.getY() < 0
+                    && !player.predictedVelocity.isKnockback() && !player.predictedVelocity.isExplosion()
+                    && !player.predictedVelocity.isTrident() && player.actualMovement.getY() >= 0
+                    && Collisions.getHorizontalDistanceSqr(player.actualMovement)
+                    <= Collisions.getHorizontalDistanceSqr(player.predictedVelocity.vector))
+                glideStep = player.actualMovement.clone();
             return;
         }
         glideLanding = player.wasGliding;
@@ -46,6 +56,12 @@ public final class StrafeAllowance {
         var slowness = player.compensatedEntities.getPotionLevelForPlayer(PotionTypes.SLOWNESS);
         if (speed.isPresent()) base *= 1 + 0.2 * (speed.getAsInt() + 1);
         if (slowness.isPresent()) base *= Math.max(0, 1 - 0.15 * (slowness.getAsInt() + 1));
+        double exitLimit = glideLanding ? glideExitLimit(player, base) : 0;
+        glideStep = null;
+        if (glideLanding && exitLimit <= 0) {
+            reset();
+            return;
+        }
         onIce = player.lastOnGround && BlockProperties.getFriction(player, player.mainSupportingBlockData,
                 new Vector3d(player.lastX, player.lastY, player.lastZ)) >= 0.98F;
         burstCeiling = airSpeed(base, groundSpeed(base, true), true);
@@ -80,7 +96,7 @@ public final class StrafeAllowance {
             double carry = Math.min(base, previousSpeed) * 0.91F + Math.min(player.speed, base * (0.13 / 0.2873));
             limit = Math.max(limit, Math.min(carryCeiling, carry + (jumpDrop != 0 ? 0.2 : 0)));
         }
-        if (glideLanding) limit = groundSpeed(base, false);
+        if (glideLanding) limit = exitLimit;
         profileLimit = limit;
         grounded = creditEnabled && player.onGround && !Collisions.isEmpty(player, player.boundingBox.copy().offset(
                 player.actualMovement.getX(), player.actualMovement.getY() - 0.03, player.actualMovement.getZ()));
@@ -124,15 +140,24 @@ public final class StrafeAllowance {
         }
     }
 
-    private static boolean walkingAfterGlide(GrimPlayer player) {
-        if ((!player.lastOnGround && !player.onGround) || player.actualMovement.getY() != 0
-                || player.wasTouchingWater || player.wasTouchingLava || StuckSpeed.isCobweb(player.stuckSpeedMultiplier)) return false;
+    private double glideExitLimit(GrimPlayer player, double base) {
+        if (player.wasTouchingWater || player.wasTouchingLava || StuckSpeed.isCobweb(player.stuckSpeedMultiplier)) return 0;
         // Check only the soles: contact with a wall is not a landing.
         var feet = player.boundingBox.copy();
         feet.maxY = feet.minY;
         feet.minY -= 0.001;
-        return !Collisions.isEmpty(player, feet) && !Collisions.isEmpty(player, feet.offset(
-                player.actualMovement.getX(), 0, player.actualMovement.getZ()));
+        double y = player.actualMovement.getY();
+        boolean walking = y == 0 && (player.lastOnGround || player.onGround);
+        if (walking && (Collisions.isEmpty(player, feet) || Collisions.isEmpty(player,
+                feet.copy().offset(player.actualMovement.getX(), 0, player.actualMovement.getZ())))) return 0;
+        double floor = walking ? groundSpeed(base, false) : 0;
+        // A jump can start one tick before the glide flag clears. Keep vanilla Y.
+        if (!walking && (player.lastOnGround || player.onGround || y <= 0 || y > 0.420001)) return 0;
+        if (glideStep == null || Math.abs(y - glideStep.getY()) > 1e-6) return floor;
+        double speed = Math.hypot(glideStep.getX(), glideStep.getZ());
+        if (speed > groundSpeed(base, true) || Collisions.isEmpty(player,
+                feet.offset(-glideStep.getX(), -glideStep.getY(), -glideStep.getZ()))) return floor;
+        return Math.max(floor, speed * (158.0 / 159.0));
     }
 
     public double jumpDrop(VectorData candidate) {
@@ -152,7 +177,12 @@ public final class StrafeAllowance {
     }
 
     public void finish(GrimPlayer player) {
-        if (!enabled) return;
+        if (!enabled) {
+            if (glideStep != null && (player.predictedVelocity.isKnockback() || player.predictedVelocity.isExplosion()
+                    || player.predictedVelocity.isTrident() || player.predictedVelocity.vector.distanceSquared(glideStep) > 1e-12))
+                glideStep = null;
+            return;
+        }
         landed = player.onGround && player.verticalCollision && player.predictedVelocity.lastVector != null
                 && player.predictedVelocity.lastVector.vector.getY() < 0;
         double predictedSpeed = Math.hypot(player.predictedVelocity.vector.getX(), player.predictedVelocity.vector.getZ());
