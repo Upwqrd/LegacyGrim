@@ -4,6 +4,8 @@ import ac.grim.grimac.checks.Check;
 import ac.grim.grimac.checks.CheckData;
 import ac.grim.grimac.checks.type.PacketReceiveListener;
 import ac.grim.grimac.player.GrimPlayer;
+import ac.grim.grimac.utils.inventory.EquipmentType;
+import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.manager.server.ServerVersion;
@@ -37,6 +39,13 @@ public class BadPacketsJ extends Check implements PacketReceiveListener {
 
         if (event.getPacketType() == PacketType.Play.Client.USE_ITEM) {
             WrapperPlayClientUseItem packet = new WrapperPlayClientUseItem(event);
+
+            // CompensatedInventory has already swapped the chestplate and elytra.
+            if (player.isGliding && player.getElytraControl().hasAcceptedControl() && packet.getYaw() == player.yaw
+                    && player.inventory.getItemInHand(packet.getHand()).getType() == ItemTypes.ELYTRA) {
+                var chest = player.inventory.getChestplate();
+                if (chest.getType() != ItemTypes.ELYTRA && EquipmentType.getEquipmentSlotForItem(chest) == EquipmentType.CHEST) return;
+            }
 
             float yaw = packet.getYaw();
             float pitch = packet.getPitch();

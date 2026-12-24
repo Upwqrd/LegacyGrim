@@ -31,7 +31,7 @@ public class GroundElytra extends Check implements PacketReceiveListener, PostPr
                 && player.packetStateData.lastElytraStartWasDuplicate) return;
         if (event.getPacketType() == PacketType.Play.Client.ENTITY_ACTION
                 && new WrapperPlayClientEntityAction(event).getAction() == WrapperPlayClientEntityAction.Action.START_FLYING_WITH_ELYTRA
-                && player.clientClaimsLastOnGround
+                && player.clientClaimsLastOnGround && !(player.onGround && player.isGliding && !event.isCancelled())
                 && flag()) {
             setback = true;
             if (shouldModifyPackets()) {

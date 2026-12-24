@@ -7,6 +7,7 @@ import ac.grim.grimac.utils.data.IntToObjectPair;
 import ac.grim.grimac.utils.data.SprintingState;
 import ac.grim.grimac.utils.data.packetentity.JumpableEntity;
 import ac.grim.grimac.utils.data.packetentity.PacketEntity;
+import ac.grim.grimac.utils.nmsutil.Collisions;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketListenerAbstract;
 import com.github.retrooper.packetevents.event.PacketListenerPriority;
@@ -62,6 +63,15 @@ public class PacketEntityAction extends PacketListenerAbstract {
         }
     }
 
+    private static boolean leftSupport(GrimPlayer p) {
+        if (!p.canGlide() || p.inVehicle() || p.isFlying || p.y != p.lastY
+                || p.getClientVersion().isOlderThan(ClientVersion.V_1_15)) return false;
+        double dx = p.lastX - p.x, dz = p.lastZ - p.z;
+        if (dx * dx + dz * dz > 1 || dx == 0 && dz == 0) return false;
+        var feet = p.boundingBox.copy().offset(0, -0.03, 0);
+        return Collisions.isEmpty(p, feet) && !Collisions.isEmpty(p, feet.offset(dx, 0, dz));
+    }
+
     static void handleStartGliding(GrimPlayer player, PacketReceiveEvent event) {
         player.packetStateData.lastElytraStartWasDuplicate = false;
         player.packetStateData.lastElytraStartWasContinuation = false;
@@ -74,7 +84,8 @@ public class PacketEntityAction extends PacketListenerAbstract {
             return;
         }
 
-        if (player.onGround) {
+        // The last grounded packet can already be past the edge of the supporting block.
+        if (player.onGround && !leftSupport(player)) {
             player.getSetbackTeleportUtil().executeNonSimulatingForceResync();
             player.resyncGlidingState();
             event.setCancelled(true);

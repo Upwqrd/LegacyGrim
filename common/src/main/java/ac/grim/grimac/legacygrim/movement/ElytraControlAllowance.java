@@ -15,6 +15,12 @@ public final class ElytraControlAllowance {
     private volatile Limits limits = new Limits(true, 100 / 72.0, 10 / 72.0, 10, 0.11);
     private double controlSpeed;
     private double acceptedControlSpeed;
+    private int coastPackets;
+    private int coastTransaction;
+    private long coastStarted;
+    private int controlTicks;
+    private int landingTicks;
+    private double landingSpeed;
     private double relaunchSpeed;
     private int relaunchTicks;
     private double startY = Double.NaN;
@@ -32,15 +38,22 @@ public final class ElytraControlAllowance {
         return Double.isFinite(value) && (value >= 0 || value == minimum) ? value : fallback;
     }
 
+    public boolean hasAcceptedControl() {
+        return limits.enabled && acceptedControlSpeed > 0;
+    }
+
     public void reset() {
         controlSpeed = 0;
+        controlTicks = landingTicks = 0;
         acceptedControlSpeed = relaunchSpeed = 0;
+        coastPackets = 0;
         relaunchTicks = 0;
         startY = Double.NaN;
     }
 
     public void update(boolean gliding, double y) {
         if (relaunchTicks > 0) relaunchTicks--;
+        if (landingTicks > 0) landingTicks--;
         if (!gliding) {
             controlSpeed = 0;
             startY = Double.NaN;
@@ -50,30 +63,43 @@ public final class ElytraControlAllowance {
 
     public void finish(GrimPlayer p, boolean accepted) {
         if (!accepted || p.inVehicle() || p.isFlying || p.wasTouchingWater || p.wasTouchingLava) {
+            controlTicks = landingTicks = 0;
             acceptedControlSpeed = relaunchSpeed = 0;
             relaunchTicks = 0;
             return;
         }
-        if (p.onGround && p.verticalCollision && p.actualMovement.getY() < 0 && acceptedControlSpeed > 0) {
-            relaunchSpeed = Math.min(0.82, acceptedControlSpeed);
-            relaunchTicks = 10;
-            acceptedControlSpeed = 0;
+        if (p.onGround) {
+            if (p.verticalCollision && p.actualMovement.getY() < 0 && landingTicks > 0) {
+                relaunchSpeed = landingSpeed;
+                relaunchTicks = 12;
+            }
+            landingTicks = 0;
         } else if (p.isGliding && p.predictedVelocity.lastVector != null
                 && p.predictedVelocity.lastVector.vectorType == VectorData.VectorType.ElytraControl) {
             acceptedControlSpeed = Math.min(controlSpeed, Math.hypot(p.predictedVelocity.vector.getX(), p.predictedVelocity.vector.getZ()));
-        } else {
-            acceptedControlSpeed = 0;
+            // Carry earned speed through the fall after a chest swap, once per confirmed landing.
+            controlTicks++;
+            landingSpeed = Math.min(0.82, acceptedControlSpeed);
+            if (controlTicks >= 10 && acceptedControlSpeed >= limits.horizontal - limits.acceleration)
+                landingSpeed = acceptedControlSpeed + limits.acceleration;
+            landingTicks = 40;
+            return;
         }
+        controlTicks = 0;
+        acceptedControlSpeed = 0;
     }
 
     public void onUnequip(GrimPlayer p, List<VectorData> candidates) {
+        int buffered = coastPackets;
+        coastPackets = 0;
+        double priorLimit = controlSpeed;
         controlSpeed = 0;
         if (!limits.enabled || !p.wasGliding || p.lastOnGround || p.onGround || p.inVehicle() || p.isFlying
                 || p.wasTouchingWater || p.wasTouchingLava || StuckSpeed.isCobweb(p.stuckSpeedMultiplier)) return;
         var previous = p.predictedVelocity;
         if (previous == null || previous.lastVector == null
                 || previous.isKnockback() || previous.isExplosion() || previous.isTrident()) return;
-        // Equipment can change two movement packets before the glide flag clears.
+        // The inventory prediction can precede the glide metadata by several packets.
         boolean first = previous.lastVector.vectorType == VectorData.VectorType.ElytraControl;
         if (!p.isGliding && p.trigHandler != null && p.compensatedEntities != null
                 && p.compensatedEntities.self != null) {
@@ -95,19 +121,44 @@ public final class ElytraControlAllowance {
         Vector3dm stop = new Vector3dm(0, -0.08 * 0.98F, 0);
         if (p.actualMovement.distanceSquared(stop) < 1e-12 && Math.abs(previous.vector.getY()) < 0.001)
             candidates.add(new VectorData(stop, VectorData.VectorType.Normal));
-        else if ((previous.vector.getY() == 0 || first && previous.vector.getY() > 0
-                && previous.vector.getY() <= limits.vertical && previous.vector.getY() == p.actualMovement.getY())
+        else if ((previous.vector.getY() == 0 || previous.vector.getY() > 0
+                && previous.vector.getY() <= limits.vertical && (p.actualMovement.getY() == 0 || (first || buffered == 1) && previous.vector.getY() == p.actualMovement.getY()
+                && (!p.isGliding || limits.rise < 0 || p.lastY + p.actualMovement.getY() <= startY + limits.rise)))
                 && Math.hypot(previous.vector.getX(), previous.vector.getZ()) > 0.1) {
             Vector3dm coast = previous.vector.clone();
-            if (coast.distanceSquared(p.actualMovement) > 1e-12) {
+            if (p.actualMovement.getY() == 0) coast.setY(0);
+            // The use packet precedes the last client glide step during acceleration.
+            if (first && p.isGliding && priorLimit > 0 && limits.acceleration > 0) {
+                double speed = Math.hypot(coast.getX(), coast.getZ());
+                double next = Math.hypot(p.actualMovement.getX(), p.actualMovement.getZ());
+                if (next <= Math.min(priorLimit, speed) + limits.acceleration && next <= limits.horizontal
+                        && Math.abs(next - speed) <= limits.acceleration)
+                    coast.setX(coast.getX() * next / speed).setZ(coast.getZ() * next / speed);
+            }
+            boolean unchanged = coast.distanceSquared(p.actualMovement) <= 1e-12;
+            if (!unchanged && buffered > 2) return;
+            if (!unchanged) {
                 double turn = Math.IEEEremainder(p.yaw - p.lastYaw, 360);
-                if (Math.abs(turn) > 2) return;
+                if (Math.abs(turn) > (first && hasAcceptedControl() ? 10 : 2)) return;
                 double sin = Math.sin(Math.toRadians(turn)), cos = Math.cos(Math.toRadians(turn));
                 double x = coast.getX(), z = coast.getZ();
                 coast.setX(x * cos - z * sin).setZ(x * sin + z * cos);
             }
-            if (coast.distanceSquared(p.actualMovement) < 1e-12)
-                candidates.add(new VectorData(coast, first && p.isGliding ? VectorData.VectorType.ElytraCoast : VectorData.VectorType.Normal));
+            if (coast.distanceSquared(p.actualMovement) < 1e-12) {
+                if (first && p.isGliding && hasAcceptedControl()) {
+                    coastPackets = 1;
+                    coastTransaction = p.getLastTransactionSent();
+                    coastStarted = System.nanoTime();
+                } else if (p.isGliding && unchanged && buffered > 0) {
+                    // A client stall can deliver several identical moves in one server tick.
+                    if (buffered > 1 && (buffered >= 8 || p.getLastTransactionReceived() >= coastTransaction
+                            || System.nanoTime() - coastStarted >= 50_000_000L)) {
+                        if (buffered > 2) return;
+                    } else coastPackets = buffered + 1;
+                }
+                boolean pending = p.isGliding && (first || coastPackets > 0);
+                candidates.add(new VectorData(coast, pending ? VectorData.VectorType.ElytraCoast : VectorData.VectorType.Normal));
+            }
         }
     }
 
@@ -118,6 +169,7 @@ public final class ElytraControlAllowance {
         double nextSpeed = (controlSpeed == 0 ? 0.2 : controlSpeed) + step;
         if (relaunchTicks > 0 && !p.onGround) {
             nextSpeed = Math.max(nextSpeed, relaunchSpeed);
+            landingTicks = 0;
             relaunchTicks = 0;
         }
         controlSpeed = step == 0 ? limits.horizontal : Math.min(limits.horizontal, nextSpeed);

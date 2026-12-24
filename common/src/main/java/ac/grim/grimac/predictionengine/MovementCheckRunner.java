@@ -682,7 +682,8 @@ public class MovementCheckRunner extends GrimProcessor {
 
         // We shouldn't attempt to send this prediction analysis into checks if we didn't predict anything
         player.checkManager.onPredictionFinish(new PredictionComplete(offset, update, wasChecked));
-        player.getElytraControl().finish(player, wasChecked && offset < 1e-6
+        // Meteor rounds 100 km/h to 1.389 blocks/tick. Keep the earned speed across that rounding error.
+        player.getElytraControl().finish(player, wasChecked && offset < 0.00012
                 && !player.getSetbackTeleportUtil().shouldBlockMovement());
 
         player.wasLastPredictionCompleteChecked = wasChecked;
