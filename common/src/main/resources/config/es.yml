@@ -275,6 +275,7 @@ legacygrim:
     elytra-control:
         enabled: true
         horizontal-speed-kmh: 100.0
+        acceleration: 0.11
         # 0 disables extra vertical movement.
         vertical-speed-kmh: 10.0
         # -1 removes the rise limit.

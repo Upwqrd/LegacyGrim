@@ -77,7 +77,9 @@ public class PredictionEngine {
                 || settings.lavaStrafe && this instanceof PredictionEngineLava
                 || settings.waterStrafe && this instanceof PredictionEngineWater);
         if (settings.scaffoldTower && this instanceof PredictionEngineNormal) player.scaffoldTowerAllowance.addCandidates(player, possibleVelocities);
-        if (this instanceof PredictionEngineElytra) player.getElytraControl().addCandidates(player, possibleVelocities);
+        if (player.wasGliding && (this instanceof PredictionEngineNormal || this instanceof PredictionEngineElytra) && !player.canGlide())
+            player.getElytraControl().onUnequip(player, possibleVelocities);
+        else if (this instanceof PredictionEngineElytra) player.getElytraControl().addCandidates(player, possibleVelocities);
 
         // Finally, this was not 0.03 or small movements, so we can attempt to predict it.
         Vector3dm beforeCollisionMovement = doPredictions(player, possibleVelocities, speed);

@@ -682,6 +682,8 @@ public class MovementCheckRunner extends GrimProcessor {
 
         // We shouldn't attempt to send this prediction analysis into checks if we didn't predict anything
         player.checkManager.onPredictionFinish(new PredictionComplete(offset, update, wasChecked));
+        player.getElytraControl().finish(player, wasChecked && offset < 1e-6
+                && !player.getSetbackTeleportUtil().shouldBlockMovement());
 
         player.wasLastPredictionCompleteChecked = wasChecked;
 
