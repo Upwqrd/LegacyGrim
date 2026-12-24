@@ -48,7 +48,7 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
 
         if (player.checkManager.getCompensatedCooldown().hasItem(item)) {
             player.packetStateData.cancelRiptideUse();
-            boolean valid = !player.packetStateData.isSlowedByUsingItem() || player.packetStateData.itemInUseHand == hand;
+            boolean valid = !player.packetStateData.isSlowedByUsingItem() || player.packetStateData.getItemInUseHand() == hand;
             if (valid) player.packetStateData.setSlowedByUsingItem(false); // resync, not required
             return; // The player has a cooldown, and therefore cannot use this item!
         }
@@ -63,7 +63,7 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
         if (itemBehaviour.canUse(item, player.compensatedWorld, player, hand)) {
             player.packetStateData.slowedByUsingItemTransaction = player.lastTransactionReceived.get();
             player.packetStateData.setSlowedByUsingItem(true);
-            player.packetStateData.itemInUseHand = hand;
+            player.packetStateData.setItemInUseHand(hand);
         }
     }
 
@@ -100,20 +100,20 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
             player.packetStateData.slowedByUsingItemTransaction = player.lastTransactionReceived.get();
 
             if (wasUsingItem && PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_13)) {
-                ItemStack hand = player.inventory.getItemInHand(player.packetStateData.itemInUseHand);
+                ItemStack hand = player.inventory.getItemInHand(player.packetStateData.getItemInUseHand());
 
                 // With no tick ends the slot the client told us of after the server's word may still be unheard
-                if (!player.supportsEndTick() && player.packetStateData.itemInUseHand == InteractionHand.MAIN_HAND) {
+                if (!player.supportsEndTick() && !player.packetStateData.isUsingItemInOffHand()) {
                     player.packetStateData.lastUseItem.onRelease(hand.getType());
                 }
 
                 // The client only launches from a trident it has been using for 10 ticks. We count those in tick
                 // ends, so a client that doesn't send them is only held to having started the use with a trident
-                if (riptideHand == player.packetStateData.itemInUseHand
+                if (riptideHand == player.packetStateData.getItemInUseHand()
                         && (!hand.isDamageableItem() || hand.getDamageValue() < hand.getMaxDamage() - 1)
                         && !player.checkManager.getCompensatedCooldown().hasItem(hand)
                         && hand.getType() == ItemTypes.TRIDENT && hand.getEnchantmentLevel(EnchantmentTypes.RIPTIDE) > 0) {
-                    boolean mainHand = player.packetStateData.itemInUseHand == InteractionHand.MAIN_HAND;
+                    boolean mainHand = player.packetStateData.getItemInUseHand() == InteractionHand.MAIN_HAND;
                     int ticks = player.supportsEndTick() ? TRIDENT_USE_TICKS : 0;
                     if (player.packetStateData.lastUseItem.clientStarted(mainHand, ItemTypes.TRIDENT, ticks)) {
                         player.packetStateData.tryingToRiptide = true;
@@ -141,7 +141,7 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
             if (!player.packetStateData.isSlowedByUsingItem()) return;
 
             if (!player.packetStateData.lastPacketWasTeleport && !player.packetStateData.lastPacketWasOnePointSeventeenDuplicate) {
-                boolean slotChanged = player.packetStateData.itemInUseHand != InteractionHand.OFF_HAND
+                boolean slotChanged = !player.packetStateData.isUsingItemInOffHand()
                         && player.packetStateData.getSlowedByUsingItemSlot() != player.packetStateData.lastSlotSelected;
 
                 if (slotChanged) {
@@ -168,13 +168,13 @@ public class PacketPlayerDigging extends PacketListenerAbstract {
                     GrimAPI.INSTANCE.getItemResetHandler().resetItemUsage(player.platformPlayer);
                 }
 
-                boolean usingInMainHand = player.packetStateData.isSlowedByUsingItem() && player.packetStateData.itemInUseHand == InteractionHand.MAIN_HAND;
+                boolean usingInMainHand = player.packetStateData.isSlowedByUsingItem() && !player.packetStateData.isUsingItemInOffHand();
                 if (usingInMainHand && player.canSkipTicks() && !player.isTickingReliablyFor(3)) {
                     player.packetStateData.setSlowedByUsingItem(false);
                     player.checkManager.getNoSlow().didSlotChangeLastTick = true;
                 }
             }
-            player.packetStateData.lastSlotSelected = slot;
+            player.packetStateData.lastSlotSelected = (byte) slot;
         }
 
         if (event.getPacketType() == PacketType.Play.Client.TELEPORT_CONFIRM

@@ -42,6 +42,7 @@ import com.github.retrooper.packetevents.util.Vector3d;
 import com.github.retrooper.packetevents.util.Vector3f;
 import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
+import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientPluginMessage;
 import com.github.retrooper.packetevents.wrapper.play.client.*;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerAcknowledgeBlockChanges;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetSlot;
@@ -168,7 +169,7 @@ public class CheckManagerListener extends PacketListenerAbstract {
         }
     }
 
-    public static void handleQueuedBreaks(@NotNull GrimPlayer player, boolean hasLook, float pitch, float yaw, long now) {
+    public static void handleQueuedBreaks(@NotNull GrimPlayer player, boolean hasLook, float pitch, float yaw) {
         Objects.requireNonNull(player, "player");
 
         BlockBreak blockBreak;
@@ -188,10 +189,9 @@ public class CheckManagerListener extends PacketListenerAbstract {
                 player.z = posFromVehicle.getZ();
             }
 
-            // Less than 15 milliseconds ago means this is likely (fix all look vectors being a tick behind server sided)
-            // Or mojang had the idle packet... for the 1.7/1.8 clients
-            // No idle packet on 1.9+
-            if ((now - player.lastBlockBreak < 15 || player.getClientVersion().isOlderThan(ClientVersion.V_1_9)) && hasLook) {
+            // The client dug with this look, or with the one before it if it sent nothing on that tick. How far apart the
+            // two packets got here doesn't tell which, and RotationBreak tries both
+            if (hasLook) {
                 player.yaw = yaw;
                 player.pitch = pitch;
             }
@@ -460,6 +460,22 @@ public class CheckManagerListener extends PacketListenerAbstract {
         }
     }
 
+    public static boolean isNonVanillaPluginMessage(@NotNull PacketReceiveEvent event) {
+        if (event.getPacketType() == PacketType.Play.Client.PLUGIN_MESSAGE) {
+            WrapperPlayClientPluginMessage wrapper = new WrapperPlayClientPluginMessage(event);
+            return isNonVanillaPluginMessageChannel(wrapper.getChannelName());
+        } else if (event.getPacketType() == PacketType.Configuration.Client.PLUGIN_MESSAGE) {
+            WrapperConfigClientPluginMessage wrapper = new WrapperConfigClientPluginMessage(event);
+            return isNonVanillaPluginMessageChannel(wrapper.getChannelName());
+        } else {
+            return false;
+        }
+    }
+
+    public static boolean isNonVanillaPluginMessageChannel(@NotNull String channel) {
+        return !channel.startsWith("minecraft:") && !channel.startsWith("MC|");
+    }
+
     @Override
     public void onPacketReceive(@NotNull PacketReceiveEvent event) {
         if (event.getConnectionState() != ConnectionState.PLAY) {
@@ -468,6 +484,9 @@ public class CheckManagerListener extends PacketListenerAbstract {
 
             GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
             if (player == null) return;
+
+            if (isNonVanillaPluginMessage(event)) return; // we don't care about this packet
+
             player.checkManager.onPacketReceive(event);
             return;
         }
@@ -480,6 +499,8 @@ public class CheckManagerListener extends PacketListenerAbstract {
 
         GrimPlayer player = GrimAPI.INSTANCE.getPlayerDataManager().getPlayer(event.getUser());
         if (player == null) return;
+
+        if (isNonVanillaPluginMessage(event)) return; // we don't care about this packet
 
         // Determine if teleport BEFORE we call the pre-prediction vehicle
         if (event.getPacketType() == PacketType.Play.Client.VEHICLE_MOVE) {
@@ -721,6 +742,7 @@ public class CheckManagerListener extends PacketListenerAbstract {
                     // released while standing still has to reach the pose here or the next move uses a stale hitbox
                     PlayerBaseTick.updatePlayerPose(player);
                     player.wasSneaking = player.isSneaking;
+                    Collisions.updateStuckSpeed(player);
                 }
             }
             player.packetStateData.didSendMovementBeforeTickEnd = false;
@@ -862,7 +884,7 @@ public class CheckManagerListener extends PacketListenerAbstract {
         }
 
         CheckManagerListener.handleQueuedPlaces(player, hasLook, pitch, yaw, now);
-        CheckManagerListener.handleQueuedBreaks(player, hasLook, pitch, yaw, now);
+        CheckManagerListener.handleQueuedBreaks(player, hasLook, pitch, yaw);
 
         // We can set the new pos after the places
         if (hasPosition) {
@@ -947,8 +969,6 @@ public class CheckManagerListener extends PacketListenerAbstract {
     private static void handleDigging(@NotNull GrimPlayer player, @NotNull PacketReceiveEvent event) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(event, "event");
-
-        player.lastBlockBreak = System.currentTimeMillis();
 
         final WrapperPlayClientPlayerDigging packet = new WrapperPlayClientPlayerDigging(event);
         final DiggingAction action = packet.getAction();
