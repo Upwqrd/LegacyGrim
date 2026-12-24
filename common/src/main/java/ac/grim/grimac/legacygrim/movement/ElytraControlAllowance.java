@@ -24,6 +24,11 @@ public final class ElytraControlAllowance {
     private double relaunchSpeed;
     private int relaunchTicks;
     private double startY = Double.NaN;
+    private double airborneResumeSpeed;
+    private double airborneResumeStartY;
+    private int airborneResumeTicks;
+    private boolean airborneResumePending;
+    private int airborneControlTicks;
 
     public void reload(ConfigManager config) {
         limits = new Limits(config.getBooleanElse("legacygrim.elytra-control.enabled", config.getBooleanElse("elytra-control.enabled", true)),
@@ -47,6 +52,9 @@ public final class ElytraControlAllowance {
         controlTicks = landingTicks = 0;
         acceptedControlSpeed = relaunchSpeed = 0;
         coastPackets = 0;
+        airborneResumeTicks = 0;
+        airborneResumePending = false;
+        airborneControlTicks = 0;
         relaunchTicks = 0;
         startY = Double.NaN;
     }
@@ -54,6 +62,7 @@ public final class ElytraControlAllowance {
     public void update(boolean gliding, double y) {
         if (relaunchTicks > 0) relaunchTicks--;
         if (landingTicks > 0) landingTicks--;
+        if (airborneResumeTicks > 0) airborneResumeTicks--;
         if (!gliding) {
             controlSpeed = 0;
             startY = Double.NaN;
@@ -66,9 +75,15 @@ public final class ElytraControlAllowance {
             controlTicks = landingTicks = 0;
             acceptedControlSpeed = relaunchSpeed = 0;
             relaunchTicks = 0;
+            airborneResumeTicks = 0;
+            airborneResumePending = false;
+            airborneControlTicks = 0;
             return;
         }
         if (p.onGround) {
+            airborneResumeTicks = 0;
+            airborneResumePending = false;
+            airborneControlTicks = 0;
             if (p.verticalCollision && p.actualMovement.getY() < 0 && landingTicks > 0) {
                 relaunchSpeed = landingSpeed;
                 relaunchTicks = 12;
@@ -82,9 +97,20 @@ public final class ElytraControlAllowance {
             landingSpeed = Math.min(0.82, acceptedControlSpeed);
             if (controlTicks >= 10 && acceptedControlSpeed >= limits.horizontal - limits.acceleration)
                 landingSpeed = acceptedControlSpeed + limits.acceleration;
+            if (airborneControlTicks > 0) airborneControlTicks--;
+            if ((controlTicks >= 10 || airborneControlTicks == 1)
+                    && acceptedControlSpeed >= limits.horizontal - 2 * limits.acceleration) {
+                airborneResumePending = false;
+                airborneResumeSpeed = acceptedControlSpeed;
+                airborneResumeStartY = startY;
+                airborneResumeTicks = 16;
+                airborneControlTicks = 0;
+            }
             landingTicks = 40;
             return;
         }
+        if (!p.onGround && airborneResumeTicks > 0) airborneResumePending = true;
+        airborneControlTicks = 0;
         controlTicks = 0;
         acceptedControlSpeed = 0;
     }
@@ -121,9 +147,7 @@ public final class ElytraControlAllowance {
         Vector3dm stop = new Vector3dm(0, -0.08 * 0.98F, 0);
         if (p.actualMovement.distanceSquared(stop) < 1e-12 && Math.abs(previous.vector.getY()) < 0.001)
             candidates.add(new VectorData(stop, VectorData.VectorType.Normal));
-        else if ((previous.vector.getY() == 0 || previous.vector.getY() > 0
-                && previous.vector.getY() <= limits.vertical && (p.actualMovement.getY() == 0 || (first || buffered == 1) && previous.vector.getY() == p.actualMovement.getY()
-                && (!p.isGliding || limits.rise < 0 || p.lastY + p.actualMovement.getY() <= startY + limits.rise)))
+        else if (canCoastVertically(p, previous.vector.getY(), first, buffered)
                 && Math.hypot(previous.vector.getX(), previous.vector.getZ()) > 0.1) {
             Vector3dm coast = previous.vector.clone();
             if (p.actualMovement.getY() == 0) coast.setY(0);
@@ -139,12 +163,28 @@ public final class ElytraControlAllowance {
             if (!unchanged && buffered > 2) return;
             if (!unchanged) {
                 double turn = Math.IEEEremainder(p.yaw - p.lastYaw, 360);
-                if (Math.abs(turn) > (first && hasAcceptedControl() ? 10 : 2)) return;
+                double maxTurn = first && hasAcceptedControl() ? 15 : 2;
+                if (first && hasAcceptedControl() && p.isGliding) {
+                    double heading = Math.toDegrees(Math.atan2(-coast.getX(), coast.getZ()));
+                    double targetTurn = Math.IEEEremainder(p.yaw - heading, 360);
+                    double speed = Math.hypot(coast.getX(), coast.getZ());
+                    double yaw = Math.toRadians(p.yaw);
+                    var aligned = new Vector3dm(-Math.sin(yaw) * speed, coast.getY(), Math.cos(yaw) * speed);
+                    if (Math.abs(targetTurn) <= maxTurn && aligned.distanceSquared(p.actualMovement) < 1e-8)
+                        coast = aligned;
+                }
+                if (coast.distanceSquared(p.actualMovement) <= 1e-8) turn = 0;
+                if (Math.abs(turn) > maxTurn) return;
                 double sin = Math.sin(Math.toRadians(turn)), cos = Math.cos(Math.toRadians(turn));
                 double x = coast.getX(), z = coast.getZ();
                 coast.setX(x * cos - z * sin).setZ(x * sin + z * cos);
             }
-            if (coast.distanceSquared(p.actualMovement) < 1e-12) {
+            // The final descent can lose a small amount of horizontal speed before glide metadata clears.
+            if (p.isGliding && coast.getY() < 0 && coast.distanceSquared(p.actualMovement) <= 0.02 * 0.02
+                    && Math.hypot(p.actualMovement.getX(), p.actualMovement.getZ()) <= Math.hypot(coast.getX(), coast.getZ())) {
+                coast.setX(p.actualMovement.getX()).setZ(p.actualMovement.getZ());
+            }
+            if (coast.distanceSquared(p.actualMovement) < 1e-8) {
                 if (first && p.isGliding && hasAcceptedControl()) {
                     coastPackets = 1;
                     coastTransaction = p.getLastTransactionSent();
@@ -162,6 +202,16 @@ public final class ElytraControlAllowance {
         }
     }
 
+    private boolean canCoastVertically(GrimPlayer p, double previousY, boolean first, int buffered) {
+        double actualY = p.actualMovement.getY();
+        if (previousY == 0) return true;
+        if (Math.abs(previousY) > limits.vertical) return false;
+        if (actualY == 0) return previousY > 0;
+        if (Math.abs(previousY - actualY) > 1e-8 || (!first && buffered != 1)) return false;
+        if (previousY < 0) return p.isGliding;
+        return !p.isGliding || limits.rise < 0 || p.lastY + actualY <= startY + limits.rise;
+    }
+
     public void addCandidates(GrimPlayer p, List<VectorData> candidates) {
         if (!limits.enabled || !p.isGliding || p.inVehicle() || p.isFlying || p.wasTouchingWater || p.wasTouchingLava
                 || StuckSpeed.isCobweb(p.stuckSpeedMultiplier) || !p.canGlide()) return;
@@ -171,6 +221,13 @@ public final class ElytraControlAllowance {
             nextSpeed = Math.max(nextSpeed, relaunchSpeed);
             landingTicks = 0;
             relaunchTicks = 0;
+        }
+        if (airborneResumePending && airborneResumeTicks > 0 && !p.onGround) {
+            nextSpeed = Math.max(nextSpeed, airborneResumeSpeed + 2 * step);
+            startY = airborneResumeStartY;
+            airborneControlTicks = 4;
+            airborneResumeTicks = 0;
+            airborneResumePending = false;
         }
         controlSpeed = step == 0 ? limits.horizontal : Math.min(limits.horizontal, nextSpeed);
         Vector3dm movement = bound(p.actualMovement, p.lastY, controlSpeed);
